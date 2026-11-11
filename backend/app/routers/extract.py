@@ -76,7 +76,10 @@ async def extract_syllabus(file: UploadFile = File(...)):
     if not courses_raw:
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            content={"error_code": "NO_COURSES_FOUND", "message": "No courses found in the uploaded syllabus PDF"}
+            content={
+                "error_code": "NO_COURSES_FOUND",
+                "message": "This PDF does not look like a VTU syllabus. No course header (title, semester, course code) was found. Please upload the official VTU syllabus PDF."
+            }
         )
 
     # 5. Extract books and build Course objects
@@ -85,6 +88,10 @@ async def extract_syllabus(file: UploadFile = File(...)):
     semesters_found: List[str] = []
 
     for c_raw in courses_raw:
+        # Include any course-level warnings (e.g. course code normalization)
+        if c_raw.warnings:
+            all_warnings.extend(c_raw.warnings)
+
         # Cross-check semester with course code
         if c_raw.semester:
             semesters_found.append(c_raw.semester)

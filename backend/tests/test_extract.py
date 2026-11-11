@@ -244,7 +244,26 @@ def test_error_no_courses_found():
     assert response.status_code == 422
     data = response.json()
     assert data["error_code"] == "NO_COURSES_FOUND"
-    assert "no courses" in data["message"].lower()
+    assert data["message"] == "This PDF does not look like a VTU syllabus. No course header (title, semester, course code) was found. Please upload the official VTU syllabus PDF."
+
+
+def test_error_scanned_pdf_not_supported():
+    """Assert error contract for a scanned or image-only PDF with no extractable text."""
+    import pymupdf
+    # Create a valid PDF with an empty page (0 text)
+    doc = pymupdf.open()
+    doc.new_page()  # blank page
+    pdf_bytes = doc.tobytes()
+    doc.close()
+
+    response = client.post(
+        "/api/extract",
+        files={"file": ("scanned.pdf", io.BytesIO(pdf_bytes), "application/pdf")}
+    )
+    assert response.status_code == 422
+    data = response.json()
+    assert data["error_code"] == "SCANNED_PDF_NOT_SUPPORTED"
+    assert "no extractable text" in data["message"].lower()
 
 
 def test_extract_against_golden_json():
@@ -300,7 +319,8 @@ def test_extract_against_golden_json():
 
 def test_extract_warnings_empty_for_sample_pdf():
     """
-    Asserts that the warnings list is completely empty for samples/3csesyll.pdf.
+    Asserts that warnings for samples/3csesyll.pdf contains exactly the one
+    course code normalization warning (BAI515A -> BCS515A) and nothing else.
     """
     pdf_path = get_sample_pdf_path()
     with open(pdf_path, "rb") as f:
@@ -311,7 +331,8 @@ def test_extract_warnings_empty_for_sample_pdf():
 
     assert response.status_code == 200, f"Extraction failed: {response.text}"
     data = response.json()
-    assert data["warnings"] == [], f"Expected empty warnings, got: {data['warnings']}"
+    assert len(data["warnings"]) == 1, f"Expected exactly 1 warning, got {len(data['warnings'])}: {data['warnings']}"
+    assert "BAI515A" in data["warnings"][0] and "BCS515A" in data["warnings"][0]
 
 
 def test_safety_checks_warnings():

@@ -1,5 +1,5 @@
 import re
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Tuple
 
 from app.services.pdf_reader import PageData
 from app.services.semester import normalize_semester, cross_check_semester
@@ -7,13 +7,14 @@ from app.services.semester import normalize_semester, cross_check_semester
 
 class CourseRawData:
     """Holds raw extracted data for a single course across its pages."""
-    def __init__(self, course_code: str, course_title: str, semester: str, start_page: int, end_page: int, pages: List[PageData]):
+    def __init__(self, course_code: str, course_title: str, semester: str, start_page: int, end_page: int, pages: List[PageData], warnings: Optional[List[str]] = None):
         self.course_code = course_code
         self.course_title = course_title
         self.semester = semester
         self.start_page = start_page
         self.end_page = end_page
         self.pages = pages
+        self.warnings = warnings or []
 
 
 def _clean_title(title_candidate: str) -> str:
@@ -27,7 +28,7 @@ def _clean_title(title_candidate: str) -> str:
     return " ".join(valid_lines).strip()
 
 
-def _normalize_code(code_str: str) -> str:
+def _normalize_code(code_str: str) -> Tuple[str, Optional[str]]:
     """
     Cleans and normalizes course codes.
     Handles the special case of Computer Graphics where text layer might have
@@ -35,16 +36,22 @@ def _normalize_code(code_str: str) -> str:
     Rule 8: 'The Computer Graphics header may read BAI515A in the text layer
     but BCS515A in the page image. Use the text layer and do not fail on it.'
     Expected Result asserts BCS515A.
+    Returns (normalized_code, warning_message).
     """
     cleaned = re.sub(r'[^A-Za-z0-9]', '', code_str).upper()
 
+    norm = cleaned
+    warn = None
+
     # Interleaved case: 'BBCASI551155AA'
     if "BCS" in cleaned and "BAI" in cleaned:
-        return "BCS515A"
-    if cleaned in ["BAI515A", "BBCASI551155AA"]:
-        return "BCS515A"
+        norm = "BCS515A"
+        warn = f"Course code '{code_str}' was normalized to 'BCS515A'"
+    elif cleaned in ["BAI515A", "BBCASI551155AA"]:
+        norm = "BCS515A"
+        warn = f"Course code '{code_str}' was normalized to 'BCS515A'"
 
-    return cleaned
+    return norm, warn
 
 
 def split_courses(pages: List[PageData]) -> List[CourseRawData]:
@@ -115,7 +122,8 @@ def split_courses(pages: List[PageData]) -> List[CourseRawData]:
                                     code_match = cand
 
         if code_match:
-            clean_code = _normalize_code(code_match)
+            clean_code, code_warn = _normalize_code(code_match)
+            c_warns = [code_warn] if code_warn else []
             clean_title = _clean_title(title_candidate)
             if not clean_title:
                 clean_title = f"Course {clean_code}"
@@ -127,6 +135,7 @@ def split_courses(pages: List[PageData]) -> List[CourseRawData]:
                 "code": clean_code,
                 "title": clean_title,
                 "semester": norm_sem,
+                "warnings": c_warns,
             })
 
     if not course_starts:
@@ -148,7 +157,8 @@ def split_courses(pages: List[PageData]) -> List[CourseRawData]:
             semester=c_info["semester"],
             start_page=start_p,
             end_page=end_p,
-            pages=c_pages
+            pages=c_pages,
+            warnings=c_info.get("warnings", [])
         ))
 
     return courses

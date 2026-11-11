@@ -73,7 +73,14 @@ def read_pdf(pdf_bytes: bytes) -> List[PageData]:
 
     # 2. Fallback extractor: PyMuPDF (fitz)
     try:
-        return _read_with_pymupdf(pdf_bytes)
+        pages_data = _read_with_pymupdf(pdf_bytes)
+        total_text_len = sum(len(p.text.strip()) for p in pages_data)
+        if total_text_len == 0:
+            raise PDFReadError(
+                "This PDF contains no extractable text. Scanned or image-only PDFs are not supported.",
+                error_code="SCANNED_PDF_NOT_SUPPORTED"
+            )
+        return pages_data
     except PDFReadError:
         raise
     except Exception as exc:
