@@ -1,5 +1,6 @@
 import io
 import logging
+import re
 from typing import List, Dict, Any, Optional
 
 import pdfplumber
@@ -24,10 +25,26 @@ class PageData:
         self.tables = tables or []
 
 
+def _has_corrupted_symbol_lines(text: str) -> bool:
+    """
+    Checks if a page text has isolated lines consisting only of quotes, dashes, or punctuation.
+    This is a hallmark of PDFMiner/pdfplumber vertical baseline displacement on symbol fonts,
+    which splits words across lines.
+    """
+    if not text:
+        return False
+    for line in text.split("\n"):
+        stripped = line.strip()
+        if stripped and re.match(r'^[\"“”’\'\-–—\s]+$', stripped):
+            return True
+    return False
+
+
 def read_pdf(pdf_bytes: bytes) -> List[PageData]:
     """
     Extracts text and structure from a PDF byte buffer.
-    Attempts extraction with pdfplumber first; falls back to PyMuPDF if needed.
+    Attempts extraction with pdfplumber first; falls back to PyMuPDF if pdfplumber fails,
+    returns empty text, or produces corrupted/fragmented symbol lines.
     """
     if not pdf_bytes:
         raise PDFReadError("Uploaded file is empty (0 bytes)", error_code="EMPTY_FILE")
@@ -39,11 +56,16 @@ def read_pdf(pdf_bytes: bytes) -> List[PageData]:
     # 1. Primary extractor: pdfplumber
     try:
         pages_data = _read_with_pdfplumber(pdf_bytes)
-        # Verify that we extracted text from at least one page
         total_text_len = sum(len(p.text.strip()) for p in pages_data)
-        if total_text_len > 0:
+        has_corruption = any(_has_corrupted_symbol_lines(p.text) for p in pages_data)
+
+        if total_text_len > 0 and not has_corruption:
             return pages_data
-        logger.warning("pdfplumber extracted empty text; falling back to PyMuPDF")
+
+        if has_corruption:
+            logger.warning("pdfplumber extracted corrupted symbol lines; falling back to PyMuPDF")
+        else:
+            logger.warning("pdfplumber extracted empty text; falling back to PyMuPDF")
     except PDFReadError:
         raise
     except Exception as exc:
@@ -67,10 +89,7 @@ def _read_with_pdfplumber(pdf_bytes: bytes) -> List[PageData]:
     stream = io.BytesIO(pdf_bytes)
     try:
         with pdfplumber.open(stream) as pdf:
-            # Check for encryption/password protection
-            # pdfplumber / pdfminer handles encrypted files by raising or metadata
             for idx, page in enumerate(pdf.pages):
-                # Extract text
                 page_text = page.extract_text(layout=False) or ""
                 tables = []
                 try:

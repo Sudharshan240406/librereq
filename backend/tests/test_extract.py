@@ -245,3 +245,104 @@ def test_error_no_courses_found():
     data = response.json()
     assert data["error_code"] == "NO_COURSES_FOUND"
     assert "no courses" in data["message"].lower()
+
+
+def test_extract_against_golden_json():
+    """
+    Compares the API extraction output against golden_3csesyll.json field by field
+    for all 39 book records.
+    """
+    import json
+    golden_path = Path(__file__).parent / "golden_3csesyll.json"
+    if not golden_path.exists():
+        golden_path = Path("tests/golden_3csesyll.json")
+    with open(golden_path, "r", encoding="utf-8") as f:
+        golden_records = json.load(f)
+
+    assert len(golden_records) == 39, f"Expected 39 golden records, got {len(golden_records)}"
+
+    pdf_path = get_sample_pdf_path()
+    with open(pdf_path, "rb") as f:
+        response = client.post(
+            "/api/extract",
+            files={"file": ("3csesyll.pdf", f, "application/pdf")}
+        )
+
+    assert response.status_code == 200, f"Extraction failed: {response.text}"
+    data = response.json()
+
+    extracted_records = []
+    for course in data["courses"]:
+        for book in course["books"]:
+            extracted_records.append({
+                "course_code": course["course_code"],
+                "title": book["title"],
+                "authors": book["authors"],
+                "publisher": book["publisher"],
+                "edition": book["edition"],
+                "year": book["year"],
+                "type": book["type"],
+            })
+
+    assert len(extracted_records) == len(golden_records), (
+        f"Record count mismatch: got {len(extracted_records)}, expected {len(golden_records)}"
+    )
+
+    fields = ["course_code", "title", "authors", "publisher", "edition", "year", "type"]
+    for i, (ext, gold) in enumerate(zip(extracted_records, golden_records)):
+        for field in fields:
+            assert ext[field] == gold[field], (
+                f"Mismatch in book #{i+1} ({gold['course_code']} - {gold['title']}) for field '{field}':\n"
+                f"  Extracted: {ext[field]!r}\n"
+                f"  Golden:    {gold[field]!r}"
+            )
+
+
+def test_extract_warnings_empty_for_sample_pdf():
+    """
+    Asserts that the warnings list is completely empty for samples/3csesyll.pdf.
+    """
+    pdf_path = get_sample_pdf_path()
+    with open(pdf_path, "rb") as f:
+        response = client.post(
+            "/api/extract",
+            files={"file": ("3csesyll.pdf", f, "application/pdf")}
+        )
+
+    assert response.status_code == 200, f"Extraction failed: {response.text}"
+    data = response.json()
+    assert data["warnings"] == [], f"Expected empty warnings, got: {data['warnings']}"
+
+
+def test_safety_checks_warnings():
+    """
+    Validates safety checks:
+    - Title or author empty => warning
+    - Publisher only a year => warning
+    - Year not 4 digits => warning
+    - Word boundary violation => warning
+    """
+    from app.schemas import Book
+    from app.services.book_parser import validate_book_safety
+
+    # 1. Title or author empty
+    b1 = Book(title="", authors="Some Author", publisher="Some Pub", edition="", year="2020", type="text")
+    w1 = validate_book_safety(b1, "1. Some Author, , Some Pub, 2020")
+    assert any("empty title or authors" in w for w in w1)
+
+    # 2. Publisher is only a year
+    b2 = Book(title="Sample Title", authors="Sample Author", publisher="2020", edition="", year="2020", type="text")
+    w2 = validate_book_safety(b2, "1. Sample Author, Sample Title, 2020, 2020")
+    assert any("publisher is only a year" in w for w in w2)
+
+    # 3. Year is not 4 digits
+    b3 = Book(title="Sample Title", authors="Sample Author", publisher="Sample Pub", edition="", year="20", type="text")
+    w3 = validate_book_safety(b3, "1. Sample Author, Sample Title, Sample Pub, 20")
+    assert any("not 4 digits" in w for w in w3)
+
+    # 4. Word boundary violation
+    # If title was cut mid-word: e.g. title is 'vironmental Science' inside 'Environmental Science'
+    b4 = Book(title="vironmental Science", authors="Sample Author", publisher="Sample Pub", edition="", year="2020", type="text")
+    w4 = validate_book_safety(b4, "1. Sample Author, Environmental Science, Sample Pub, 2020")
+    assert any("does not start on word boundary" in w for w in w4)
+

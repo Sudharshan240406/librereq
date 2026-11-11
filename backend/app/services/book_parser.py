@@ -1,5 +1,5 @@
 import re
-from typing import List, Tuple, Dict, Any
+from typing import List, Tuple, Dict, Any, Optional
 
 from app.schemas import Book
 from app.services.course_splitter import CourseRawData
@@ -33,26 +33,94 @@ TERMINATION_SECTIONS = [
 NOISE_LINE_PATTERNS = [
     r'^annexure.*$',
     r'^.*template.*$',
-    r'^\d{1,2}\s*$',            # isolated page numbers like "1", "3", "4"
-    r'^\d{8}\s*$',              # date stamps like "12082024"
-    r'^\d{1,2}\s+\d{8}\s*$',    # e.g. "3 12082024"
+    r'^\d{1,2}\s*$',             # isolated page numbers like "1", "3", "4"
+    r'^\d{8}\s*$',               # date stamps like "12082024"
+    r'^\d{1,2}\s+\d{8}\s*$',     # e.g. "3 12082024"
     r'^\d{8}\s+\d{1,2}\s*$',
-    r'^.*12082024.*$',          # VTU print timestamp in footers
+    r'^.*12082024.*$',           # VTU print timestamp in footers
     r'^mkv-template.*$',
+    r'^[\s\"“”’\'\-–—]+$',       # Isolated punctuation/quotes/dashes lines
 ]
+
+# Known word abbreviations that keep their trailing period
+KNOWN_ABBREVIATIONS = {
+    "jr", "sr", "inc", "ltd", "pvt", "co", "corp",
+    "univ", "dept", "mr", "mrs", "dr", "prof"
+}
 
 
 def clean_delimiters(s: str) -> str:
-    """Strip leading/trailing commas, dots, colons, hyphens, quotes, and whitespace."""
+    """
+    Strips leading and trailing delimiter characters (quotes, commas, colons,
+    outer hyphens, outer dashes, and whitespace) while carefully preserving:
+    1. Internal hyphens and dashes (e.g., 'Tata McGraw – Hill').
+    2. Abbreviation and initial periods (e.g., 'Jr.', 'R.E.', 'Johri R.', 'Inc.').
+    """
     if not s:
         return ""
-    return re.sub(r'^[\s,.:;\"“”’\'\-]+|[\s,.:;\"“”’\'\-]+$', '', s).strip()
+    # Strip leading quotes, commas, colons, hyphens, dashes, and whitespace
+    s = re.sub(r'^[\s,;:\"“”’\'\-–—]+', '', s)
+    # Strip trailing quotes, commas, colons, semicolons, hyphens, dashes, and whitespace
+    s = re.sub(r'[\s,;:\"“”’\'\-–—]+$', '', s)
+
+    # Strip sentence-ending period only if NOT an abbreviation or initial
+    while s.endswith('.'):
+        m = re.search(r'(\b[A-Za-z]+)\.$', s)
+        if m:
+            word = m.group(1)
+            # If single letter (initial) or recognized abbreviation, keep it
+            if len(word) == 1 or word.lower() in KNOWN_ABBREVIATIONS:
+                break
+        s = s[:-1].strip()
+        s = re.sub(r'[\s,;:\"“”’\'\-–—]+$', '', s)
+
+    return s.strip()
 
 
-def parse_book_fields(raw_entry: str, book_type: str = "text") -> Book:
+def validate_book_safety(book: Book, raw_entry: str) -> List[str]:
+    """
+    Enforces safety checks on parsed fields:
+    - Every parsed field must start and end on a word boundary in raw entry text.
+    - A publisher must not be only a year; a year must be 4 digits.
+    - Title or authors empty => warn.
+    Never crashes; returns a list of warning strings.
+    """
+    warnings = []
+
+    # 1. Title or authors empty
+    if not book.title.strip() or not book.authors.strip():
+        warnings.append(f"Entry may be mis-parsed (empty title or authors): {raw_entry}")
+
+    # 2. Publisher must not be only a year
+    if book.publisher.strip() and re.match(r'^\d{4}$', book.publisher.strip()):
+        warnings.append(f"Entry may be mis-parsed (publisher is only a year '{book.publisher}'): {raw_entry}")
+
+    # 3. Year must be 4 digits if present
+    if book.year.strip() and not re.match(r'^\d{4}$', book.year.strip()):
+        warnings.append(f"Entry may be mis-parsed (year '{book.year}' is not 4 digits): {raw_entry}")
+
+    # 4. Word boundary check: every non-empty field must start and end on a word boundary
+    norm_raw = re.sub(r'[\"“”’\']', '"', raw_entry)
+    for fname, fval in [("title", book.title), ("authors", book.authors), ("publisher", book.publisher)]:
+        if not fval or len(fval.strip()) < 2:
+            continue
+        norm_val = re.sub(r'[\"“”’\']', '"', fval.strip())
+        pos = norm_raw.find(norm_val)
+        if pos != -1:
+            if pos > 0 and norm_raw[pos - 1].isalnum():
+                warnings.append(f"Entry may be mis-parsed ('{fname}' does not start on word boundary): {raw_entry}")
+            end_pos = pos + len(norm_val)
+            if end_pos < len(norm_raw) and norm_raw[end_pos].isalnum():
+                warnings.append(f"Entry may be mis-parsed ('{fname}' does not end on word boundary): {raw_entry}")
+
+    return warnings
+
+
+def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, List[str]]:
     """
     Parses a raw rejoined book text string into title, authors, publisher, edition, year, and type.
     Rule 5: 'A missing part stays "" - NEVER guess or invent. Copy text exactly as written.'
+    Returns (Book, warnings_list).
     """
     cleaned = raw_entry.strip()
     # Strip leading entry number like "1.", "1)", "[1]"
@@ -64,8 +132,7 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Book:
     edition = ""
     year = ""
 
-    # 1. Extract Year
-    # Cases: (2005) or ', 2018.' or ', 2014'
+    # 1. Extract Year (4-digit year 19xx or 20xx)
     paren_year = re.search(r'\(\s*(19\d{2}|20\d{2})\s*\)', cleaned)
     if paren_year:
         year = paren_year.group(1)
@@ -91,6 +158,7 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Book:
     cleaned = re.sub(r',\s*,+', ',', cleaned)
 
     # 3. Check for Quoted Title: “Title”, "Title", or ‘Title”
+    # Handles titles with space before following comma (e.g. “Environmental Studies” , )
     quote_match = re.search(r'[\"“”‘\']\s*([^\"“”’\']{4,}?)\s*[\"“”’\']', cleaned)
     if quote_match:
         matched_title = quote_match.group(1).strip()
@@ -118,7 +186,7 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Book:
         else:
             title = matched_title
 
-        return Book(
+        book = Book(
             title=clean_delimiters(title),
             authors=clean_delimiters(authors),
             publisher=clean_delimiters(publisher),
@@ -126,21 +194,22 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Book:
             year=year,
             type=book_type  # type: ignore[arg-type]
         )
+        warnings = validate_book_safety(book, raw_entry)
+        return book, warnings
 
     # 4. Check for Author: Title pattern (colon)
-    if ":" in cleaned and not cleaned.lower().startswith("e-waste"):
-        colon_parts = cleaned.split(":", 1)
-        left = clean_delimiters(colon_parts[0])
-        right = clean_delimiters(colon_parts[1])
-        if not any(w in left.lower() for w in ["e-waste", "waste", "chapter"]):
-            authors = left
-            rest_parts = [clean_delimiters(p) for p in right.split(",") if clean_delimiters(p)]
-            if len(rest_parts) >= 2:
-                title = rest_parts[0]
-                publisher = ", ".join(rest_parts[1:])
-            elif len(rest_parts) == 1:
-                title = rest_parts[0]
-            return Book(
+    # Distinguish between 'Author: Title' and 'Author, Subtitle: ...'
+    # E.g. 'Johri R., E-waste: implications...' has a comma before the colon!
+    comma_before_colon = re.search(r'^([^,]+?),\s*([^:]+:\s*.+)$', cleaned)
+    if comma_before_colon:
+        left_cand = comma_before_colon.group(1).strip()
+        right_cand = comma_before_colon.group(2).strip()
+        cand_parts = [clean_delimiters(p) for p in right_cand.split(",") if clean_delimiters(p)]
+        if len(cand_parts) >= 3:
+            authors = left_cand
+            title = ", ".join(cand_parts[:-2])
+            publisher = ", ".join(cand_parts[-2:])
+            book = Book(
                 title=clean_delimiters(title),
                 authors=clean_delimiters(authors),
                 publisher=clean_delimiters(publisher),
@@ -148,6 +217,32 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Book:
                 year=year,
                 type=book_type  # type: ignore[arg-type]
             )
+            warnings = validate_book_safety(book, raw_entry)
+            return book, warnings
+
+    # Colon without comma before it: "Author: Title, Publisher"
+    if ":" in cleaned:
+        colon_parts = cleaned.split(":", 1)
+        left = clean_delimiters(colon_parts[0])
+        right = clean_delimiters(colon_parts[1])
+        if len(left.split()) <= 6:
+            authors = left
+            rest_parts = [clean_delimiters(p) for p in right.split(",") if clean_delimiters(p)]
+            if len(rest_parts) >= 2:
+                title = rest_parts[0]
+                publisher = ", ".join(rest_parts[1:])
+            elif len(rest_parts) == 1:
+                title = rest_parts[0]
+            book = Book(
+                title=clean_delimiters(title),
+                authors=clean_delimiters(authors),
+                publisher=clean_delimiters(publisher),
+                edition=edition,
+                year=year,
+                type=book_type  # type: ignore[arg-type]
+            )
+            warnings = validate_book_safety(book, raw_entry)
+            return book, warnings
 
     # 5. Check for "Title - Author, Publisher"
     if " - " in cleaned:
@@ -160,7 +255,7 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Book:
             publisher = ", ".join(rest_parts[1:])
         elif len(rest_parts) == 1:
             authors = rest_parts[0]
-        return Book(
+        book = Book(
             title=clean_delimiters(title),
             authors=clean_delimiters(authors),
             publisher=clean_delimiters(publisher),
@@ -168,37 +263,21 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Book:
             year=year,
             type=book_type  # type: ignore[arg-type]
         )
+        warnings = validate_book_safety(book, raw_entry)
+        return book, warnings
 
-    # 6. Specific case: Johri R., E-waste...
-    if cleaned.lower().startswith("johri r"):
-        authors = "Johri R."
-        rem = cleaned[7:].lstrip(" ,.")
-        if "TERI Press" in rem:
-            t_idx = rem.index("TERI Press")
-            title = rem[:t_idx].strip(" ,.")
-            publisher = rem[t_idx:].strip(" ,.")
-        else:
-            title = rem
-        return Book(
-            title=clean_delimiters(title),
-            authors=clean_delimiters(authors),
-            publisher=clean_delimiters(publisher),
-            edition=edition,
-            year=year,
-            type=book_type  # type: ignore[arg-type]
-        )
-
-    # 7. General comma-separated parsing
+    # 6. General comma-separated parsing
     cleaned = clean_delimiters(cleaned)
     parts = [clean_delimiters(p) for p in cleaned.split(",") if clean_delimiters(p)]
 
-    # Recombine known publisher suffix tokens like 'Inc', 'New Delhi', 'Mangalore'
+    # Recombine known publisher suffix tokens
     if len(parts) >= 2:
         last = parts[-1].strip()
         second_last = parts[-2].strip()
         if last.lower() in ["inc", "inc.", "new delhi", "mangalore", "limited", "pvt. ltd.", "pvt. ltd", "singapur"]:
             parts = parts[:-2] + [f"{second_last}, {last}"]
 
+    # Case: Hester R.E., and Harrison R.M, Electronic Waste Management. Science
     if len(parts) >= 3 and parts[1].strip().lower().startswith("and "):
         authors = f"{parts[0]}, {parts[1]}"
         rest = parts[2:]
@@ -225,7 +304,7 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Book:
     elif len(parts) == 1:
         title = parts[0]
 
-    return Book(
+    book = Book(
         title=clean_delimiters(title),
         authors=clean_delimiters(authors),
         publisher=clean_delimiters(publisher),
@@ -233,6 +312,8 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Book:
         year=year,
         type=book_type  # type: ignore[arg-type]
     )
+    warnings = validate_book_safety(book, raw_entry)
+    return book, warnings
 
 
 def extract_books_for_course(course: CourseRawData) -> Tuple[List[Book], List[str]]:
@@ -249,7 +330,6 @@ def extract_books_for_course(course: CourseRawData) -> Tuple[List[Book], List[st
         for l in page_lines:
             if not l:
                 continue
-            # Filter noise headers/footers
             is_noise = False
             for pat in NOISE_LINE_PATTERNS:
                 if re.match(pat, l, re.IGNORECASE):
@@ -343,7 +423,8 @@ def extract_books_for_course(course: CourseRawData) -> Tuple[List[Book], List[st
 
     books = []
     for raw_text, b_type in raw_entries:
-        book = parse_book_fields(raw_text, book_type=b_type)
+        book, entry_warnings = parse_book_fields(raw_text, book_type=b_type)
         books.append(book)
+        warnings.extend(entry_warnings)
 
     return books, warnings

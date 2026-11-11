@@ -38,7 +38,7 @@ def test_cross_check_semester():
 
 def test_parse_book_fields_formats():
     # 1. Colon format
-    b1 = parse_book_fields("Roger S. Pressman: Software Engineering-A Practitioners approach, 7th Edition, Tata McGraw Hill.", "text")
+    b1, _ = parse_book_fields("Roger S. Pressman: Software Engineering-A Practitioners approach, 7th Edition, Tata McGraw Hill.", "text")
     assert b1.authors == "Roger S. Pressman"
     assert b1.title == "Software Engineering-A Practitioners approach"
     assert b1.edition == "7th Edition"
@@ -47,7 +47,7 @@ def test_parse_book_fields_formats():
     assert b1.type == "text"
 
     # 2. Quotes with title first
-    b2 = parse_book_fields('“Software Engineering: Principles and Practice", Hans van Vliet, Wiley India, 3rd Edition, 2010.', "reference")
+    b2, _ = parse_book_fields('“Software Engineering: Principles and Practice", Hans van Vliet, Wiley India, 3rd Edition, 2010.', "reference")
     assert b2.authors == "Hans van Vliet"
     assert b2.title == "Software Engineering: Principles and Practice"
     assert b2.edition == "3rd Edition"
@@ -56,14 +56,14 @@ def test_parse_book_fields_formats():
     assert b2.type == "reference"
 
     # 3. Dash format
-    b3 = parse_book_fields("Unix System Programming Using C++ - Terrence Chan, PHI, 1999.", "reference")
+    b3, _ = parse_book_fields("Unix System Programming Using C++ - Terrence Chan, PHI, 1999.", "reference")
     assert b3.authors == "Terrence Chan"
     assert b3.title == "Unix System Programming Using C++"
     assert b3.publisher == "PHI"
     assert b3.year == "1999"
 
     # 4. Comma-separated with unnumbered entry
-    b4 = parse_book_fields("Stuart J. Russell and Peter Norvig, Artificial Intelligence, 3rd Edition, Pearson, 2015", "text")
+    b4, _ = parse_book_fields("Stuart J. Russell and Peter Norvig, Artificial Intelligence, 3rd Edition, Pearson, 2015", "text")
     assert b4.authors == "Stuart J. Russell and Peter Norvig"
     assert b4.title == "Artificial Intelligence"
     assert b4.edition == "3rd Edition"

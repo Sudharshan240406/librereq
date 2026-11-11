@@ -77,28 +77,26 @@ def split_courses(pages: List[PageData]) -> List[CourseRawData]:
                     if next_tokens and re.match(r'^[A-Za-z0-9]{5,16}$', next_tokens[0]):
                         code_match = next_tokens[0]
 
-                # Look for Title and Semester in the preceding line
-                # e.g. "Software Engineering & Project Management Semester V"
-                if i > 0:
-                    prev_line = lines[i - 1].strip()
-                    if "Semester" in prev_line:
-                        parts = prev_line.split("Semester", 1)
-                        title_candidate = _clean_title(parts[0])
-                        sem_candidate = parts[1].strip()
+                # Extract Semester and Title from preceding lines
+                for j in range(max(0, i - 6), i):
+                    l_strip = lines[j].strip()
+                    if "Semester" in l_strip:
+                        parts = l_strip.split("Semester", 1)
+                        after_sem = parts[1].strip()
+                        if after_sem:
+                            sem_candidate = after_sem.split()[0]
+                        elif j + 1 < i:
+                            # Semester value on the following line (e.g. "V" or "5")
+                            next_val = lines[j + 1].strip()
+                            if next_val:
+                                sem_candidate = next_val.split()[0]
 
-                # If title or sem not found from immediate previous line, check preceding lines
-                if not title_candidate or not sem_candidate:
-                    for j in range(max(0, i - 6), i):
-                        if "Semester" in lines[j]:
-                            parts = lines[j].split("Semester", 1)
-                            if not title_candidate:
-                                title_candidate = _clean_title(parts[0])
-                            if not sem_candidate:
-                                sem_candidate = parts[1].strip()
-                            # If title was on line before "Semester"
-                            if not title_candidate and j > 0:
-                                title_candidate = _clean_title(lines[j - 1])
-                            break
+                        # Check title candidate
+                        if parts[0].strip():
+                            title_candidate = _clean_title(parts[0])
+                        elif j > 0:
+                            title_candidate = _clean_title(lines[j - 1])
+                        break
                 break
 
         # Fallback to tables if extracted
