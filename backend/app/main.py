@@ -1,10 +1,14 @@
 import logging
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.db.session import init_db
 from app.routers.extract import router as extract_router
+from app.routers.process import router as process_router
+from app.routers.download import router as download_router
 
 # Configure logging
 logging.basicConfig(
@@ -13,10 +17,20 @@ logging.basicConfig(
 )
 logger = logging.getLogger("librereq")
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Initialize SQLite database tables
+    init_db()
+    logger.info("Database tables initialized successfully.")
+    yield
+
+
 app = FastAPI(
     title="LibreReq - Intelligent Book Requirement Management System",
-    description="Phase 1: Syllabus Extraction API for KSIT VTU Courses",
-    version="1.0.0",
+    description="Phase 2: Syllabus Extraction, Books Indent Template Engine, Excel/PDF Generation & SQLite Storage",
+    version="2.0.0",
+    lifespan=lifespan
 )
 
 
@@ -26,14 +40,15 @@ async def health_check():
     return {"status": "ok"}
 
 
-# Include Extraction API router
+# Include API routers
 app.include_router(extract_router)
+app.include_router(process_router)
+app.include_router(download_router)
 
 
 # Global Exception Handlers to guarantee error contract {"error_code", "message"}
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-    # If the response was already shaped as dict with error_code, preserve it
     if isinstance(exc.detail, dict) and "error_code" in exc.detail:
         return JSONResponse(status_code=exc.status_code, content=exc.detail)
     return JSONResponse(
