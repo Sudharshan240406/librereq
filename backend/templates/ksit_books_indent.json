@@ -1,0 +1,79 @@
+{
+  "name": "ksit_books_indent",
+  "description": "KSIT Official Books Indent Template",
+  "page_setup": {
+    "orientation": "landscape",
+    "paper_size": "A4",
+    "margins": {
+      "left": 0.25,
+      "right": 0.25,
+      "top": 0.5,
+      "bottom": 0.5,
+      "header": 0.3,
+      "footer": 0.3
+    },
+    "print_title_rows": "6:7"
+  },
+  "fonts": {
+    "title": {"name": "Times New Roman", "size": 14, "bold": true},
+    "department": {"name": "Times New Roman", "size": 12, "bold": true},
+    "banner": {"name": "Times New Roman", "size": 12, "bold": true},
+    "header": {"name": "Times New Roman", "size": 11, "bold": true},
+    "data": {"name": "Times New Roman", "size": 12, "bold": false},
+    "signature": {"name": "Times New Roman", "size": 12, "bold": true}
+  },
+  "title_rows": [
+    {"row": 1, "text": "KAMMAVARI SANGHAM (R) - 1952", "merge": "A1:K1"},
+    {"row": 2, "text": "K.S. INSTITUTE OF TECHNOLOGY, BENGALURU – 560 109", "merge": "A2:K2"},
+    {"row": 3, "text": "LIBRARY AND INFORMATION CENTRE - Books Indent", "merge": "A3:K3"}
+  ],
+  "department_line": {
+    "row": 4,
+    "merge": "A4:E4",
+    "text": "Department: {department_name}",
+    "default_department": "Computer Science & Engineering"
+  },
+  "banners": [
+    {"range": "A5:G5", "text": "To be filled by the Department"},
+    {"range": "H5:K5", "text": "To be filled by the Library"}
+  ],
+  "header_rows": {
+    "rows": [6, 7],
+    "cells": [
+      {"merge": "A6:A7", "text": "Sl. No."},
+      {"merge": "B6:B7", "text": "Title/s"},
+      {"merge": "C6:C7", "text": "Author/s"},
+      {"merge": "D6:D7", "text": "Publisher/ Edition/ Year"},
+      {"merge": "E6:E7", "text": "Text book/ Reference"},
+      {"merge": "F6:F7", "text": "Sem and Class Strength"},
+      {"merge": "G6:G7", "text": "No. of Copies Requested"},
+      {"merge": "H6:I7", "text": "No. of Copies Available / Issue/ Book Bank"},
+      {"merge": "J6:K6", "text": "No. of Copies Recommended"},
+      {"cell": "J7", "text": "Chief Librarian"},
+      {"cell": "K7", "text": "Principal"}
+    ]
+  },
+  "columns": [
+    {"col": "A", "key": "sl_no", "header": "Sl. No.", "width": 8},
+    {"col": "B", "key": "title", "header": "Title/s", "width": 34},
+    {"col": "C", "key": "authors", "header": "Author/s", "width": 24},
+    {"col": "D", "key": "pub_ed_year", "header": "Publisher/ Edition/ Year", "width": 30},
+    {"col": "E", "key": "book_type", "header": "Text book/ Reference", "width": 14},
+    {"col": "F", "key": "sem_strength", "header": "Sem and Class Strength", "width": 16},
+    {"col": "G", "key": "copies_requested", "header": "No. of Copies Requested", "width": 14},
+    {"col": "H", "key": "copies_available", "header": "", "width": 12},
+    {"col": "I", "key": "issue_book_bank", "header": "", "width": 12},
+    {"col": "J", "key": "rec_librarian", "header": "Chief Librarian", "width": 14},
+    {"col": "K", "key": "rec_principal", "header": "Principal", "width": 14}
+  ],
+  "data_start_row": 8,
+  "signature_row": {
+    "offset_from_last_data": 1,
+    "row_height": 50,
+    "items": [
+      {"merge_cols": "A:B", "label": "HOD"},
+      {"merge_cols": "C:E", "label": "Chief Librarian"},
+      {"merge_cols": "G:K", "label": "Principal"}
+    ]
+  }
+}

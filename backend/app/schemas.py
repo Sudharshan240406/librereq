@@ -1,4 +1,4 @@
-from typing import List, Literal
+from typing import List, Literal, Dict
 from pydantic import BaseModel, Field
 
 
@@ -28,6 +28,23 @@ class SyllabusExtractResponse(BaseModel):
     class_strength: int = Field(default=180, description="KSIT class strength")
     courses: List[Course] = Field(default_factory=list, description="Extracted courses")
     warnings: List[str] = Field(default_factory=list, description="Extraction warnings or anomalies")
+
+
+class DownloadLinks(BaseModel):
+    """Download links for generated Excel and PDF exports."""
+    xlsx: str = Field(description="URL to download generated Excel (.xlsx) file")
+    pdf: str = Field(description="URL to download generated PDF (.pdf) file")
+
+
+class ProcessResponse(BaseModel):
+    """Output contract for syllabus processing endpoint (/api/process)."""
+    syllabus_id: str = Field(description="Unique syllabus processing identifier")
+    semester: str = Field(description="Detected semester, e.g. V")
+    course_count: int = Field(description="Total courses extracted")
+    book_count: int = Field(description="Total books extracted")
+    warnings: List[str] = Field(default_factory=list, description="Extraction warnings")
+    pdf_method: str = Field(description="Engine used to produce PDF: 'libreoffice' or 'reportlab'")
+    downloads: DownloadLinks = Field(description="Direct download links")
 
 
 class ErrorResponse(BaseModel):

@@ -17,3 +17,10 @@ htmlcov/
 # Operating System files
 .DS_Store
 Thumbs.db
+
+# Storage and databases
+backend/storage/
+storage/
+*.db
+*.sqlite
+*.sqlite3
