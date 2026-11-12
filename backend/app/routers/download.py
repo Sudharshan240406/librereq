@@ -12,6 +12,7 @@ router = APIRouter(prefix="/api", tags=["Downloads"])
 
 MIME_TYPES = {
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "excel": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "pdf": "application/pdf"
 }
 
@@ -35,6 +36,8 @@ async def download_export(
     Returns appropriate Content-Type and a user-friendly safe filename (e.g. Books_Indent_V_Sem.xlsx).
     """
     fmt = file_format.lower()
+    if fmt == "excel":
+        fmt = "xlsx"
     if fmt not in MIME_TYPES:
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,

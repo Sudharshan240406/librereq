@@ -52,7 +52,7 @@ def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path) -> boo
             soffice,
             "--headless",
             "--convert-to",
-            "pdf",
+            "pdf:calc_pdf_Export",
             "--outdir",
             out_dir,
             str(xlsx_path.resolve())
