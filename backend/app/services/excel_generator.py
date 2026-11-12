@@ -64,12 +64,12 @@ def _apply_header_borders(ws):
 
 
 def _calculate_row_height(row_data: Dict[str, Any], col_widths: Dict[str, float]) -> float:
-    """Estimates row height based on text wrapping across columns."""
+    """Estimates row height matching the official KSIT sample form (48 to 74.25 points)."""
     max_lines = 1
     for key, text in row_data.items():
         if not text or not isinstance(text, str):
             continue
-        w = 20
+        w = 20.0
         if key == "title":
             w = col_widths.get("B", 29.4)
         elif key == "authors":
@@ -77,14 +77,21 @@ def _calculate_row_height(row_data: Dict[str, Any], col_widths: Dict[str, float]
         elif key == "pub_ed_year":
             w = col_widths.get("D", 20.8)
 
-        chars_per_line = max(10, int(w * 0.95))
+        chars_per_line = max(10, int(w * 0.92))
         lines = 0
         for segment in text.split("\n"):
             lines += max(1, math.ceil(len(segment) / chars_per_line))
         if lines > max_lines:
             max_lines = lines
 
-    return max(24.0, max_lines * 15.0 + 8.0)
+    if max_lines <= 1:
+        return 48.0
+    elif max_lines == 2:
+        return 56.25
+    elif max_lines == 3:
+        return 65.25
+    else:
+        return 74.25
 
 
 def generate_books_indent_xlsx(
@@ -107,6 +114,9 @@ def generate_books_indent_xlsx(
     paper_sz = ps.get("paper_size")
     if paper_sz is not None:
         ws.page_setup.paperSize = paper_sz
+    scale = ps.get("scale")
+    if scale is not None:
+        ws.page_setup.scale = scale
 
     ws.print_title_rows = ps.get("print_title_rows", "$6:$7")
 
@@ -134,8 +144,16 @@ def generate_books_indent_xlsx(
 
     # Column widths
     col_widths = {c["col"]: float(c.get("width", 15)) for c in template.columns}
-    for col_letter, width in col_widths.items():
-        ws.column_dimensions[col_letter].width = width
+    for col_def in template.columns:
+        if col_def.get("skip_dimension"):
+            continue
+        col_letter = col_def["col"]
+        cd = ws.column_dimensions[col_letter]
+        cd.width = float(col_def.get("width", 15))
+        if "min_col" in col_def:
+            cd.min = int(col_def["min_col"])
+        if "max_col" in col_def:
+            cd.max = int(col_def["max_col"])
 
     # Row heights from template
     row_heights = template.data.get("row_heights", {})

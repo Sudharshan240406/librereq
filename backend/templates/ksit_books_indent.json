@@ -4,6 +4,7 @@
   "page_setup": {
     "orientation": "landscape",
     "paper_size": null,
+    "scale": 90,
     "margins": {
       "left": 0.29,
       "right": 0.15,
@@ -71,11 +72,11 @@
     {"col": "D", "key": "pub_ed_year", "header": "Publisher/                  Edition/ Year", "width": 20.85546875},
     {"col": "E", "key": "book_type", "header": "Text book/ Reference", "width": 10.28515625},
     {"col": "F", "key": "sem_strength", "header": "Sem and Class Strength", "width": 11.0},
-    {"col": "G", "key": "copies_requested", "header": "No. of Copies Requested", "width": 10.5703125},
-    {"col": "H", "key": "copies_available", "header": "", "width": 13.0},
+    {"col": "G", "key": "copies_requested", "header": "No. of Copies Requested", "width": 10.5703125, "min_col": 7, "max_col": 8},
+    {"col": "H", "key": "copies_available", "header": "", "width": 13.0, "skip_dimension": true},
     {"col": "I", "key": "issue_book_bank", "header": "", "width": 9.42578125},
-    {"col": "J", "key": "rec_librarian", "header": "Chief Librarian", "width": 10.7109375},
-    {"col": "K", "key": "rec_principal", "header": "Principal", "width": 13.0, "font": "data_k"}
+    {"col": "J", "key": "rec_librarian", "header": "Chief Librarian", "width": 10.7109375, "min_col": 10, "max_col": 11},
+    {"col": "K", "key": "rec_principal", "header": "Principal", "width": 13.0, "font": "data_k", "skip_dimension": true}
   ],
   "data_start_row": 8,
   "signature_row": {

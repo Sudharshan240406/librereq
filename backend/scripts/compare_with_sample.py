@@ -54,6 +54,11 @@ def main(sample_path, gen_path):
     for k in ("left", "right", "top", "bottom"):
         x, y = getattr(a.page_margins, k), getattr(b.page_margins, k)
         if abs(x - y) > 0.02: diffs.append(f"margin {k}: sample={x} generated={y}")
+    if (pa.scale or 100) != (pb.scale or 100): diffs.append(f"print scale: sample={pa.scale} generated={pb.scale}")
+    fa = bool(a.sheet_properties.pageSetUpPr and a.sheet_properties.pageSetUpPr.fitToPage)
+    fb = bool(b.sheet_properties.pageSetUpPr and b.sheet_properties.pageSetUpPr.fitToPage)
+    if fa != fb: diffs.append(f"fit-to-page: sample={fa} generated={fb}")
+    elif fa and (pa.fitToWidth, pa.fitToHeight) != (pb.fitToWidth, pb.fitToHeight): diffs.append(f"fit-to-page size: sample={(pa.fitToWidth, pa.fitToHeight)} generated={(pb.fitToWidth, pb.fitToHeight)}")
     if str(a.print_title_rows) != str(b.print_title_rows): diffs.append(f"print title rows: sample={a.print_title_rows} generated={b.print_title_rows}")
     # 4. first data row look (row 8)
     for c in range(1, 12):
@@ -71,6 +76,11 @@ def main(sample_path, gen_path):
     # 6. data rows summary
     nb = (sb - 8) if sb else 0
     print(f"Generated data rows: {nb}  (sample has {sa - 8 if sa else '?'}; the count differs by design)")
+    if sa and sb:
+        ha = [a.row_dimensions[r].height or 15 for r in range(8, sa)]
+        hb = [b.row_dimensions[r].height or 15 for r in range(8, sb)]
+        print(f"Data row height (points): sample avg={sum(ha)/len(ha):.0f} max={max(ha):.0f} | generated avg={sum(hb)/len(hb):.0f} max={max(hb):.0f}")
+        if sum(hb)/len(hb) > 1.4 * sum(ha)/len(ha): diffs.append("data rows are much taller than the sample (the PDF will have too many pages)")
     print(f"Merged ranges rows 1-7: sample={len(ma)} generated={len(mb)}")
     if diffs:
         print(f"\nDIFFERENCES FOUND ({len(diffs)}):")
