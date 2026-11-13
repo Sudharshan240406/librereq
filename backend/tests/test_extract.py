@@ -367,3 +367,14 @@ def test_safety_checks_warnings():
     w4 = validate_book_safety(b4, "1. Sample Author, Environmental Science, Sample Pub, 2020")
     assert any("does not start on word boundary" in w for w in w4)
 
+    # 5. Authors may be inside the title
+    # Title contains person name list followed by colon:
+    b5 = Book(title="Rajib Mall: Software Project Management", authors="Bob Hughes", publisher="McGraw", edition="", year="2018", type="text")
+    w5 = validate_book_safety(b5, "1. Bob Hughes, Rajib Mall: Software Project Management, McGraw, 2018")
+    assert any("Authors may be inside the title" in w for w in w5)
+
+    # Authors field is empty while title contains a colon:
+    b6 = Book(title="Computer Networks: Principles", authors="", publisher="Pearson", edition="", year="2019", type="text")
+    w6 = validate_book_safety(b6, "1. Computer Networks: Principles, Pearson, 2019")
+    assert any("Authors may be inside the title" in w for w in w6)
+

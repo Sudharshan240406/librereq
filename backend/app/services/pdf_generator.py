@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -8,7 +9,7 @@ from typing import List, Dict, Any, Optional, Tuple
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
 from reportlab.lib.units import inch
 
 from app.services.template_engine import IndentTemplate
@@ -72,14 +73,47 @@ def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path) -> boo
     return False
 
 
+def count_data_rows_on_last_pdf_page(pdf_path: Path, rows: List[Dict[str, Any]]) -> int:
+    """
+    Reads the last page of the PDF and counts how many data rows (books) appear on it.
+    """
+    try:
+        import fitz
+        doc = fitz.open(str(pdf_path))
+        if len(doc) == 0:
+            return 0
+        last_page = doc[-1]
+        txt = last_page.get_text()
+        doc.close()
+    except Exception as exc:
+        logger.warning("Could not read last page of PDF %s: %s", pdf_path, exc)
+        return 0
+
+    found_count = 0
+    for r in rows:
+        sl = str(r.get("sl_no", "")).strip()
+        title = str(r.get("title", "")).strip()
+        matched = False
+        if sl and re.search(r'(?:^|\s)' + re.escape(sl) + r'(?:\s|$)', txt):
+            matched = True
+        elif title and len(title) >= 8 and title[:25] in txt:
+            matched = True
+        if matched:
+            found_count += 1
+
+    return found_count
+
+
 def generate_pdf_with_reportlab(
     template: IndentTemplate,
     rows: List[Dict[str, Any]],
     output_pdf_path: Path,
-    department_name: Optional[str] = None
+    department_name: Optional[str] = None,
+    break_before_last_rows: int = 0
 ) -> Path:
     """
     Generates a PDF using ReportLab mirroring the Excel layout and template JSON.
+    Supports inserting a page break before the last k data rows.
     """
     output_pdf_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -149,111 +183,198 @@ def generate_pdf_with_reportlab(
         alignment=1  # Centered
     )
 
-    table_data = []
-    table_styles = [
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-        ("TOPPADDING", (0, 0), (-1, -1), 2),
-    ]
-
-    # 1. Title rows (rows 0, 1, 2 in table)
-    for idx, t_item in enumerate(template.title_rows):
-        row = [Paragraph(t_item["text"], title_style)] + [""] * 10
-        table_data.append(row)
-        table_styles.append(("SPAN", (0, idx), (10, idx)))
-
-    # 2. Department row (row 3 in table)
-    dept_info = template.department_line
-    dept_text_template = dept_info.get("text", "Department: {department_name}")
-    dept_val = department_name or dept_info.get("default_department", "Computer Science & Engineering")
-    dept_full = dept_text_template.format(department_name=dept_val)
-    dept_row = [Paragraph(dept_full, dept_style)] + [""] * 10
-    table_data.append(dept_row)
-    table_styles.append(("SPAN", (0, 3), (4, 3)))
-    table_styles.append(("LINEBELOW", (0, 3), (10, 3), 1, colors.black))
-
-    # 3. Banner row (row 4 in table)
-    banner_row = (
-        [Paragraph("To be filled by the Department", banner_style)] + [""] * 6 +
-        [Paragraph("To be filled by the Library", banner_style)] + [""] * 3
-    )
-    table_data.append(banner_row)
-    table_styles.append(("SPAN", (0, 4), (6, 4)))
-    table_styles.append(("SPAN", (7, 4), (10, 4)))
-    table_styles.append(("GRID", (0, 4), (10, 4), 0.5, colors.black))
-
-    # 4. Header rows (rows 5 and 6 in table)
-    # Row 5 (headers top)
-    h_row_1 = [
-        Paragraph("Sl. No.", header_style),
-        Paragraph("Title/s", header_style),
-        Paragraph("Author/s", header_style),
-        Paragraph("Publisher/ Edition/ Year", header_style),
-        Paragraph("Text book/<br/>Reference", header_style),
-        Paragraph("Sem and Class<br/>Strength", header_style),
-        Paragraph("No. of Copies<br/>Requested", header_style),
-        Paragraph("No. of Copies Available /<br/>Issue/ Book Bank", header_style),
-        "",
-        Paragraph("No. of Copies Recommended", header_style),
-        "",
-    ]
-    # Row 6 (headers bottom)
-    h_row_2 = [
-        "", "", "", "", "", "", "",
-        "", "",
-        Paragraph("Chief Librarian", header_style),
-        Paragraph("Principal", header_style),
-    ]
-    table_data.append(h_row_1)
-    table_data.append(h_row_2)
-
-    # Merges for headers
-    # A..G vertically merged across rows 5 & 6
-    for c_idx in range(7):
-        table_styles.append(("SPAN", (c_idx, 5), (c_idx, 6)))
-    # H6:I7 (cols 7 and 8)
-    table_styles.append(("SPAN", (7, 5), (8, 6)))
-    # J6:K6 (cols 9 and 10 on row 5)
-    table_styles.append(("SPAN", (9, 5), (10, 5)))
-    table_styles.append(("GRID", (0, 5), (10, 6), 0.5, colors.black))
-
-    # 5. Data rows (start at row 7 in table)
     col_keys = [c["key"] for c in template.columns]
-    data_start_idx = len(table_data)
 
-    for r in rows:
-        row_cells = []
-        for key in col_keys:
-            val = str(r.get(key, ""))
-            row_cells.append(Paragraph(val, data_style) if val else "")
-        table_data.append(row_cells)
+    def build_header_rows():
+        h1 = [
+            Paragraph("Sl. No.", header_style),
+            Paragraph("Title/s", header_style),
+            Paragraph("Author/s", header_style),
+            Paragraph("Publisher/ Edition/ Year", header_style),
+            Paragraph("Text book/<br/>Reference", header_style),
+            Paragraph("Sem and Class<br/>Strength", header_style),
+            Paragraph("No. of Copies<br/>Requested", header_style),
+            Paragraph("No. of Copies Available /<br/>Issue/ Book Bank", header_style),
+            "",
+            Paragraph("No. of Copies Recommended", header_style),
+            "",
+        ]
+        h2 = [
+            "", "", "", "", "", "", "",
+            "", "",
+            Paragraph("Chief Librarian", header_style),
+            Paragraph("Principal", header_style),
+        ]
+        return h1, h2
 
-    data_end_idx = len(table_data) - 1
-    table_styles.append(("GRID", (0, data_start_idx), (10, data_end_idx), 0.5, colors.black))
-
-    # 6. Signature row (row after data, no borders, tall space)
-    sig_row_idx = len(table_data)
     sig_row = (
         [Paragraph("HOD", sig_style), ""] +
         [Paragraph("Chief Librarian", sig_style), "", ""] +
         [""] +
         [Paragraph("Principal", sig_style), "", "", "", ""]
     )
-    table_data.append(sig_row)
-    # A:B (cols 0, 1)
-    table_styles.append(("SPAN", (0, sig_row_idx), (1, sig_row_idx)))
-    # C:E (cols 2, 3, 4)
-    table_styles.append(("SPAN", (2, sig_row_idx), (4, sig_row_idx)))
-    # G:K (cols 6, 7, 8, 9, 10)
-    table_styles.append(("SPAN", (6, sig_row_idx), (10, sig_row_idx)))
-    table_styles.append(("BOTTOMPADDING", (0, sig_row_idx), (10, sig_row_idx), 10))
-    table_styles.append(("TOPPADDING", (0, sig_row_idx), (10, sig_row_idx), 30))
 
-    t = Table(table_data, colWidths=col_widths, repeatRows=7)
-    t.setStyle(TableStyle(table_styles))
+    elements = []
 
-    elements = [t]
+    if break_before_last_rows > 0 and len(rows) > break_before_last_rows:
+        split_idx = len(rows) - break_before_last_rows
+        part1_rows = rows[:split_idx]
+        part2_rows = rows[split_idx:]
+
+        # Table 1: Title, Dept, Banners, Headers, part1_rows
+        t1_data = []
+        t1_styles = [
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+            ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ]
+        for idx, t_item in enumerate(template.title_rows):
+            t1_data.append([Paragraph(t_item["text"], title_style)] + [""] * 10)
+            t1_styles.append(("SPAN", (0, idx), (10, idx)))
+
+        dept_info = template.department_line
+        dept_text_template = dept_info.get("text", "Department: {department_name}")
+        dept_val = department_name or dept_info.get("default_department", "Computer Science & Engineering")
+        dept_full = dept_text_template.format(department_name=dept_val)
+        t1_data.append([Paragraph(dept_full, dept_style)] + [""] * 10)
+        t1_styles.append(("SPAN", (0, 3), (4, 3)))
+        t1_styles.append(("LINEBELOW", (0, 3), (10, 3), 1, colors.black))
+
+        t1_data.append(
+            [Paragraph("To be filled by the Department", banner_style)] + [""] * 6 +
+            [Paragraph("To be filled by the Library", banner_style)] + [""] * 3
+        )
+        t1_styles.append(("SPAN", (0, 4), (6, 4)))
+        t1_styles.append(("SPAN", (7, 4), (10, 4)))
+        t1_styles.append(("GRID", (0, 4), (10, 4), 0.5, colors.black))
+
+        h1, h2 = build_header_rows()
+        t1_data.append(h1)
+        t1_data.append(h2)
+        for c_idx in range(7):
+            t1_styles.append(("SPAN", (c_idx, 5), (c_idx, 6)))
+        t1_styles.append(("SPAN", (7, 5), (8, 6)))
+        t1_styles.append(("SPAN", (9, 5), (10, 5)))
+        t1_styles.append(("GRID", (0, 5), (10, 6), 0.5, colors.black))
+
+        data1_start = len(t1_data)
+        for r in part1_rows:
+            row_cells = []
+            for key in col_keys:
+                val = str(r.get(key, ""))
+                row_cells.append(Paragraph(val, data_style) if val else "")
+            t1_data.append(row_cells)
+        data1_end = len(t1_data) - 1
+        t1_styles.append(("GRID", (0, data1_start), (10, data1_end), 0.5, colors.black))
+
+        t1 = Table(t1_data, colWidths=col_widths, repeatRows=7)
+        t1.setStyle(TableStyle(t1_styles))
+        elements.append(t1)
+        elements.append(PageBreak())
+
+        # Table 2: Headers, part2_rows, Signature
+        t2_data = []
+        t2_styles = [
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+            ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ]
+        h2_1, h2_2 = build_header_rows()
+        t2_data.append(h2_1)
+        t2_data.append(h2_2)
+        for c_idx in range(7):
+            t2_styles.append(("SPAN", (c_idx, 0), (c_idx, 1)))
+        t2_styles.append(("SPAN", (7, 0), (8, 1)))
+        t2_styles.append(("SPAN", (9, 0), (10, 0)))
+        t2_styles.append(("GRID", (0, 0), (10, 1), 0.5, colors.black))
+
+        data2_start = len(t2_data)
+        for r in part2_rows:
+            row_cells = []
+            for key in col_keys:
+                val = str(r.get(key, ""))
+                row_cells.append(Paragraph(val, data_style) if val else "")
+            t2_data.append(row_cells)
+        data2_end = len(t2_data) - 1
+        t2_styles.append(("GRID", (0, data2_start), (10, data2_end), 0.5, colors.black))
+
+        sig_idx2 = len(t2_data)
+        t2_data.append(sig_row)
+        t2_styles.append(("SPAN", (0, sig_idx2), (1, sig_idx2)))
+        t2_styles.append(("SPAN", (2, sig_idx2), (4, sig_idx2)))
+        t2_styles.append(("SPAN", (6, sig_idx2), (10, sig_idx2)))
+        t2_styles.append(("BOTTOMPADDING", (0, sig_idx2), (10, sig_idx2), 10))
+        t2_styles.append(("TOPPADDING", (0, sig_idx2), (10, sig_idx2), 30))
+
+        t2 = Table(t2_data, colWidths=col_widths, repeatRows=2)
+        t2.setStyle(TableStyle(t2_styles))
+        elements.append(t2)
+    else:
+        table_data = []
+        table_styles = [
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+            ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ]
+
+        for idx, t_item in enumerate(template.title_rows):
+            row = [Paragraph(t_item["text"], title_style)] + [""] * 10
+            table_data.append(row)
+            table_styles.append(("SPAN", (0, idx), (10, idx)))
+
+        dept_info = template.department_line
+        dept_text_template = dept_info.get("text", "Department: {department_name}")
+        dept_val = department_name or dept_info.get("default_department", "Computer Science & Engineering")
+        dept_full = dept_text_template.format(department_name=dept_val)
+        dept_row = [Paragraph(dept_full, dept_style)] + [""] * 10
+        table_data.append(dept_row)
+        table_styles.append(("SPAN", (0, 3), (4, 3)))
+        table_styles.append(("LINEBELOW", (0, 3), (10, 3), 1, colors.black))
+
+        banner_row = (
+            [Paragraph("To be filled by the Department", banner_style)] + [""] * 6 +
+            [Paragraph("To be filled by the Library", banner_style)] + [""] * 3
+        )
+        table_data.append(banner_row)
+        table_styles.append(("SPAN", (0, 4), (6, 4)))
+        table_styles.append(("SPAN", (7, 4), (10, 4)))
+        table_styles.append(("GRID", (0, 4), (10, 4), 0.5, colors.black))
+
+        h_row_1, h_row_2 = build_header_rows()
+        table_data.append(h_row_1)
+        table_data.append(h_row_2)
+        for c_idx in range(7):
+            table_styles.append(("SPAN", (c_idx, 5), (c_idx, 6)))
+        table_styles.append(("SPAN", (7, 5), (8, 6)))
+        table_styles.append(("SPAN", (9, 5), (10, 5)))
+        table_styles.append(("GRID", (0, 5), (10, 6), 0.5, colors.black))
+
+        data_start_idx = len(table_data)
+        for r in rows:
+            row_cells = []
+            for key in col_keys:
+                val = str(r.get(key, ""))
+                row_cells.append(Paragraph(val, data_style) if val else "")
+            table_data.append(row_cells)
+
+        data_end_idx = len(table_data) - 1
+        table_styles.append(("GRID", (0, data_start_idx), (10, data_end_idx), 0.5, colors.black))
+
+        sig_row_idx = len(table_data)
+        table_data.append(sig_row)
+        table_styles.append(("SPAN", (0, sig_row_idx), (1, sig_row_idx)))
+        table_styles.append(("SPAN", (2, sig_row_idx), (4, sig_row_idx)))
+        table_styles.append(("SPAN", (6, sig_row_idx), (10, sig_row_idx)))
+        table_styles.append(("BOTTOMPADDING", (0, sig_row_idx), (10, sig_row_idx), 10))
+        table_styles.append(("TOPPADDING", (0, sig_row_idx), (10, sig_row_idx), 30))
+
+        t = Table(table_data, colWidths=col_widths, repeatRows=7)
+        t.setStyle(TableStyle(table_styles))
+        elements.append(t)
+
     doc.build(elements)
     return output_pdf_path
 
@@ -268,12 +389,65 @@ def generate_pdf(
     """
     Primary: converts .xlsx with LibreOffice headless.
     Fallback: draws PDF using ReportLab from template and row data.
+    Ensures the signature row shares the last page with at least 2 data rows
+    by inserting manual page breaks if necessary (up to 5 attempts).
     Returns (pdf_path, pdf_method) where pdf_method is 'libreoffice' or 'reportlab'.
     """
+    from app.services.excel_generator import generate_books_indent_xlsx
+
     # 1. Try LibreOffice
-    if convert_xlsx_with_libreoffice(xlsx_path, output_pdf_path):
-        return output_pdf_path, "libreoffice"
+    soffice = find_libreoffice_executable()
+    if soffice:
+        if convert_xlsx_with_libreoffice(xlsx_path, output_pdf_path):
+            data_count = count_data_rows_on_last_pdf_page(output_pdf_path, rows)
+            logger.info("Initial LibreOffice PDF produced with %d data rows on last page", data_count)
+
+            k = 2
+            attempts = 1
+            max_attempts = 5
+            while data_count < 2 and attempts < max_attempts and k <= len(rows):
+                logger.info(
+                    "Last page has %d data rows (< 2). Attempt %d: inserting page break before last %d data rows",
+                    data_count, attempts + 1, k
+                )
+                generate_books_indent_xlsx(
+                    template,
+                    rows,
+                    xlsx_path,
+                    department_name=department_name,
+                    break_before_last_rows=k
+                )
+                if convert_xlsx_with_libreoffice(xlsx_path, output_pdf_path):
+                    data_count = count_data_rows_on_last_pdf_page(output_pdf_path, rows)
+                    logger.info("Attempt %d produced PDF with %d data rows on last page", attempts + 1, data_count)
+                    if data_count >= 2:
+                        break
+                k += 1
+                attempts += 1
+
+            return output_pdf_path, "libreoffice"
 
     # 2. Fallback: ReportLab
     generate_pdf_with_reportlab(template, rows, output_pdf_path, department_name=department_name)
+    data_count = count_data_rows_on_last_pdf_page(output_pdf_path, rows)
+    logger.info("Initial ReportLab PDF produced with %d data rows on last page", data_count)
+
+    k = 2
+    attempts = 1
+    max_attempts = 5
+    while data_count < 2 and attempts < max_attempts and k <= len(rows):
+        logger.info("ReportLab attempt %d: breaking before last %d data rows", attempts + 1, k)
+        generate_pdf_with_reportlab(
+            template,
+            rows,
+            output_pdf_path,
+            department_name=department_name,
+            break_before_last_rows=k
+        )
+        data_count = count_data_rows_on_last_pdf_page(output_pdf_path, rows)
+        if data_count >= 2:
+            break
+        k += 1
+        attempts += 1
+
     return output_pdf_path, "reportlab"

@@ -244,6 +244,40 @@ def test_process_pdf_generation_and_content():
     assert "BOOKS INDENT" in all_text.upper(), "PDF text does not contain 'BOOKS INDENT'"
 
 
+def test_last_pdf_page_has_at_least_two_books_and_signatures():
+    """
+    FIX 2 Test: Asserts that with the 39-book sample, the last PDF page contains
+    at least 2 book rows (e.g. Sl 38 and 39) and the signature labels (HOD, Chief Librarian, Principal).
+    """
+    pdf_path = get_sample_pdf_path()
+    with open(pdf_path, "rb") as f:
+        res_proc = client.post("/api/process", files={"file": ("3csesyll.pdf", f, "application/pdf")})
+    assert res_proc.status_code == 200
+    s_id = res_proc.json()["syllabus_id"]
+
+    res_dl = client.get(f"/api/download/{s_id}/pdf")
+    assert res_dl.status_code == 200
+    pdf_bytes = res_dl.content
+
+    doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
+    assert len(doc) >= 1
+    last_page = doc[-1]
+    last_text = last_page.get_text()
+    doc.close()
+
+    # Check for signature labels
+    assert "HOD" in last_text, "Last page missing 'HOD'"
+    assert "Chief Librarian" in last_text, "Last page missing 'Chief Librarian'"
+    assert "Principal" in last_text, "Last page missing 'Principal'"
+
+    # Check for at least 2 book data rows (e.g. Sl 38 and 39)
+    has_book_38 = "38" in last_text and ("Text Book of Environmental" in last_text or "Pratiba Singh" in last_text)
+    has_book_39 = "39" in last_text and ("Elements of Environmental" in last_text or "Meenakshi" in last_text)
+
+    assert has_book_38, "Last page missing book row 38"
+    assert has_book_39, "Last page missing book row 39"
+
+
 def test_download_error_cases():
     """
     Asserts error responses for download endpoint:

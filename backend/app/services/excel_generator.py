@@ -98,7 +98,8 @@ def generate_books_indent_xlsx(
     template: IndentTemplate,
     rows: List[Dict[str, Any]],
     output_path: Path,
-    department_name: Optional[str] = None
+    department_name: Optional[str] = None,
+    break_before_last_rows: int = 0
 ) -> Path:
     """
     Generates the official KSIT Books Indent Excel spreadsheet from template and row data.
@@ -260,6 +261,14 @@ def generate_books_indent_xlsx(
     # Ensure signature row has no borders
     for c in range(1, 12):
         ws.cell(row=sig_row_num, column=c).border = Border()
+
+    # 9. Optional manual row break before the last k data rows to ensure the signature row
+    # shares the last page with at least k data rows in PDF export
+    if break_before_last_rows > 0 and len(rows) >= break_before_last_rows:
+        data_end_row = 7 + len(rows)
+        break_row_id = data_end_row - break_before_last_rows
+        from openpyxl.worksheet.pagebreak import Break
+        ws.row_breaks.append(Break(id=break_row_id))
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(output_path)

@@ -48,6 +48,68 @@ KNOWN_ABBREVIATIONS = {
     "univ", "dept", "mr", "mrs", "dr", "prof"
 }
 
+# Common title words that cannot be part of a person name list
+NON_PERSON_WORDS = {
+    'software', 'hardware', 'engineering', 'system', 'systems', 'principles', 'principle',
+    'practice', 'practices', 'introduction', 'introductory', 'theory', 'computer', 'computers',
+    'computation', 'computational', 'computability', 'science', 'sciences', 'technology',
+    'management', 'applications', 'application', 'programming', 'studies', 'study',
+    'environment', 'environmental', 'waste', 'e-waste', 'networks', 'network', 'networking',
+    'data', 'database', 'databases', 'analytics', 'algorithms', 'algorithm', 'algorithmic',
+    'design', 'intelligence', 'artificial', 'operating', 'concepts', 'concept', 'discrete',
+    'mathematics', 'mathematical', 'linear', 'algebra', 'calculus', 'handbook', 'guide',
+    'complete', 'reference', 'volume', 'vol', 'edition', 'chapter', 'module', 'textbook',
+    'book', 'books', 'automata', 'complexity', 'formal', 'languages', 'language', 'world',
+    'wide', 'web', 'graphics', 'opengl', 'unix', 'linux', 'shell', 'scripting', 'distributed',
+    'crisis', 'cure', 'elements', 'implications', 'regulations', 'india', 'current', 'global',
+    'best', 'earth', 'ecology', 'practical', 'approach', 'models'
+}
+
+
+def is_person_name_token(w: str) -> bool:
+    """Checks if a single word/token matches person name patterns."""
+    w_clean = re.sub(r'^[\s,;:\"“”’\'()\[\]]+|[\s,;:\"“”’\'()\[\]]+$', '', w)
+    if not w_clean:
+        return True
+    if w_clean.lower() in NON_PERSON_WORDS:
+        return False
+    # Initials or dotted initials like 'L.', 'S.', 'M.G.', 'R.E.', 'K.L.P.'
+    if re.match(r'^[A-Z](\.[A-Z])*\.?$', w_clean):
+        return True
+    # Honorifics with attached name like 'Dr.Anoop' or 'Dr.'
+    if re.match(r'^(?:Dr|Prof|Mr|Mrs|Ms)\.?[A-Z]?[a-z]*$', w_clean, re.IGNORECASE):
+        return True
+    # Conjunctions
+    if re.match(r'^(?:and|&)$', w_clean, re.IGNORECASE):
+        return True
+    # Name particles
+    if re.match(r'^(?:van|von|de|da|der|del|la|le|al|bin)$', w_clean, re.IGNORECASE):
+        return True
+    # Suffixes
+    if re.match(r'^(?:Jr|Sr|II|III|IV)\.?$', w_clean, re.IGNORECASE):
+        return True
+    # Capitalized names: 'Bob', 'Hughes', 'O\'Connor', 'Smith-Jones'
+    if re.match(r'^[A-Z][a-z]+(?:\'[A-Za-z]+)?(?:-[A-Z][a-z]+)?$', w_clean):
+        return True
+    return False
+
+
+def is_person_name_list(text: str) -> bool:
+    """Checks if text consists entirely of person names (including multiple authors)."""
+    text = clean_delimiters(text)
+    if not text:
+        return False
+    tokens = re.findall(r'[A-Za-z0-9\.\'\-]+|&', text)
+    if not tokens:
+        return False
+    has_alpha = False
+    for t in tokens:
+        if not is_person_name_token(t):
+            return False
+        if re.search(r'[A-Za-z]', t):
+            has_alpha = True
+    return has_alpha
+
 
 def clean_delimiters(s: str) -> str:
     """
@@ -112,6 +174,14 @@ def validate_book_safety(book: Book, raw_entry: str) -> List[str]:
             end_pos = pos + len(norm_val)
             if end_pos < len(norm_raw) and norm_raw[end_pos].isalnum():
                 warnings.append(f"Entry may be mis-parsed ('{fname}' does not end on word boundary): {raw_entry}")
+
+    # 5. Authors may be inside the title check:
+    # If a title still contains a person-name list followed by a colon at its start,
+    # or the authors field is empty while the title contains a colon.
+    if ":" in book.title:
+        title_colon_left = book.title.split(":", 1)[0].strip()
+        if (not book.authors.strip()) or is_person_name_list(title_colon_left):
+            warnings.append(f"Authors may be inside the title: {raw_entry}")
 
     return warnings
 
@@ -198,36 +268,17 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
         return book, warnings
 
     # 4. Check for Author: Title pattern (colon)
-    # Distinguish between 'Author: Title' and 'Author, Subtitle: ...'
-    # E.g. 'Johri R., E-waste: implications...' has a comma before the colon!
-    comma_before_colon = re.search(r'^([^,]+?),\s*([^:]+:\s*.+)$', cleaned)
-    if comma_before_colon:
-        left_cand = comma_before_colon.group(1).strip()
-        right_cand = comma_before_colon.group(2).strip()
-        cand_parts = [clean_delimiters(p) for p in right_cand.split(",") if clean_delimiters(p)]
-        if len(cand_parts) >= 3:
-            authors = left_cand
-            title = ", ".join(cand_parts[:-2])
-            publisher = ", ".join(cand_parts[-2:])
-            book = Book(
-                title=clean_delimiters(title),
-                authors=clean_delimiters(authors),
-                publisher=clean_delimiters(publisher),
-                edition=edition,
-                year=year,
-                type=book_type  # type: ignore[arg-type]
-            )
-            warnings = validate_book_safety(book, raw_entry)
-            return book, warnings
-
-    # Colon without comma before it: "Author: Title, Publisher"
+    # The rule for the "Authors: Title, ..." format is: the colon that ends a list of person names
+    # (initials, capitalised names, "and", "&", commas) separates authors from title, even when
+    # the list has several names.
     if ":" in cleaned:
-        colon_parts = cleaned.split(":", 1)
-        left = clean_delimiters(colon_parts[0])
-        right = clean_delimiters(colon_parts[1])
-        if len(left.split()) <= 6:
-            authors = left
-            rest_parts = [clean_delimiters(p) for p in right.split(",") if clean_delimiters(p)]
+        colon_pos = cleaned.find(":")
+        cand_authors = clean_delimiters(cleaned[:colon_pos])
+        cand_rest = clean_delimiters(cleaned[colon_pos + 1:])
+
+        if is_person_name_list(cand_authors) and cand_rest:
+            authors = cand_authors
+            rest_parts = [clean_delimiters(p) for p in cand_rest.split(",") if clean_delimiters(p)]
             if len(rest_parts) >= 2:
                 title = rest_parts[0]
                 publisher = ", ".join(rest_parts[1:])
@@ -243,6 +294,29 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
             )
             warnings = validate_book_safety(book, raw_entry)
             return book, warnings
+
+        # Case where author precedes comma, followed by title containing colon:
+        # e.g. "Johri R., E-waste: implications, regulations..."
+        comma_before_colon = re.search(r'^([^,]+?),\s*([^:]+:\s*.+)$', cleaned)
+        if comma_before_colon:
+            left_cand = comma_before_colon.group(1).strip()
+            right_cand = comma_before_colon.group(2).strip()
+            if is_person_name_list(left_cand):
+                cand_parts = [clean_delimiters(p) for p in right_cand.split(",") if clean_delimiters(p)]
+                if len(cand_parts) >= 3:
+                    authors = left_cand
+                    title = ", ".join(cand_parts[:-2])
+                    publisher = ", ".join(cand_parts[-2:])
+                    book = Book(
+                        title=clean_delimiters(title),
+                        authors=clean_delimiters(authors),
+                        publisher=clean_delimiters(publisher),
+                        edition=edition,
+                        year=year,
+                        type=book_type  # type: ignore[arg-type]
+                    )
+                    warnings = validate_book_safety(book, raw_entry)
+                    return book, warnings
 
     # 5. Check for "Title - Author, Publisher"
     if " - " in cleaned:

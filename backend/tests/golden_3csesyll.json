@@ -10,9 +10,9 @@
   },
   {
     "course_code": "BCS501",
-    "title": "Mike Cotterell",
-    "authors": "Bob Hughes",
-    "publisher": "Rajib Mall: Software Project Management, McGraw Hill Education",
+    "title": "Software Project Management",
+    "authors": "Bob Hughes, Mike Cotterell, Rajib Mall",
+    "publisher": "McGraw Hill Education",
     "edition": "6th Edition",
     "year": "2018",
     "type": "text"
@@ -46,9 +46,9 @@
   },
   {
     "course_code": "BCS502",
-    "title": "Elsevier",
-    "authors": "Larry L. Peterson and Bruce S. Davie: Computer Networks – A Systems Approach",
-    "publisher": "",
+    "title": "Computer Networks – A Systems Approach",
+    "authors": "Larry L. Peterson and Bruce S. Davie",
+    "publisher": "Elsevier",
     "edition": "4th Edition",
     "year": "2019",
     "type": "reference"
