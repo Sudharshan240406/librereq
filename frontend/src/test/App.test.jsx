@@ -1,0 +1,176 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import App from '../App';
+import ResultView from '../components/ResultView';
+import { ERROR_MESSAGES } from '../utils/errorMapper';
+
+describe('LibreReq App States and Watermark Integration', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('State 1 (UPLOAD): renders title, subtitle, choose button, and drag-and-drop zone', () => {
+    render(<App />);
+
+    expect(screen.getByText('LibreReq')).toBeInTheDocument();
+    expect(screen.getByText('Upload a VTU syllabus PDF to generate the Books Indent')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /choose pdf/i })).toBeInTheDocument();
+    expect(screen.getByText(/Drag & drop your VTU Syllabus PDF here/i)).toBeInTheDocument();
+    expect(screen.getByText(/Maximum file size 20 MB/i)).toBeInTheDocument();
+  });
+
+  it('State 4 (ERROR): client-side check prevents non-PDF and displays friendly error', async () => {
+    render(<App />);
+
+    const fileInput = screen.getByTestId('file-input');
+    const fakeTxtFile = new File(['hello text'], 'test.txt', { type: 'text/plain' });
+
+    fireEvent.change(fileInput, { target: { files: [fakeTxtFile] } });
+
+    expect(await screen.findByText(ERROR_MESSAGES.INVALID_FILE_TYPE)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+
+    // Click "Try again" resets back to upload state
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+    expect(screen.getByText('Upload a VTU syllabus PDF to generate the Books Indent')).toBeInTheDocument();
+  });
+
+  it('State 4 (ERROR): client-side check prevents files > 20 MB', async () => {
+    render(<App />);
+
+    const fileInput = screen.getByTestId('file-input');
+    // Create oversized file mock (21 MB)
+    const largeFile = new File([''], 'huge.pdf', { type: 'application/pdf' });
+    Object.defineProperty(largeFile, 'size', { value: 21 * 1024 * 1024 });
+
+    fireEvent.change(fileInput, { target: { files: [largeFile] } });
+
+    expect(await screen.findByText(ERROR_MESSAGES.FILE_TOO_LARGE)).toBeInTheDocument();
+  });
+
+  it('State 2 (PROCESSING) & State 3 (RESULT): handles successful syllabus upload', async () => {
+    const mockResponse = {
+      syllabus_id: 'test-uuid-1234',
+      semester: 'V',
+      course_count: 9,
+      book_count: 39,
+      warnings: ['Course code BAI515A normalised to BCS515A'],
+      pdf_method: 'libreoffice',
+      watermark_default: true,
+      downloads: {
+        xlsx: '/api/download/test-uuid-1234/xlsx',
+        pdf: '/api/download/test-uuid-1234/pdf'
+      },
+      courses: [
+        {
+          course_code: 'BCS501',
+          course_title: 'Software Engineering',
+          semester: 'V',
+          books: [
+            {
+              title: 'Software Engineering A Practitioners approach',
+              authors: 'Roger S. Pressman',
+              publisher: 'Tata McGraw Hill',
+              edition: '7th Edition',
+              year: '2010',
+              type: 'text'
+            }
+          ]
+        }
+      ]
+    };
+
+    global.fetch = vi.fn().mockImplementation(() =>
+      new Promise((resolve) => {
+        setTimeout(() => {
+          resolve({
+            ok: true,
+            status: 200,
+            json: async () => mockResponse
+          });
+        }, 50);
+      })
+    );
+
+    render(<App />);
+
+    const fileInput = screen.getByTestId('file-input');
+    const validPdf = new File(['%PDF-1.4 dummy'], 'syllabus.pdf', { type: 'application/pdf' });
+    fireEvent.change(fileInput, { target: { files: [validPdf] } });
+
+    // Enters PROCESSING state
+    expect(await screen.findByTestId('processing-status')).toBeInTheDocument();
+
+    // Resolves to RESULT state
+    expect(await screen.findByText('Official KSIT Books Indent generated successfully')).toBeInTheDocument();
+    expect(screen.getByTestId('summary-semester')).toHaveTextContent('Sem V');
+    expect(screen.getByTestId('summary-courses')).toHaveTextContent('9');
+    expect(screen.getByTestId('summary-books')).toHaveTextContent('39');
+    expect(screen.getByTestId('summary-pdf-method')).toHaveTextContent('libreoffice');
+
+    // Warnings list
+    expect(screen.getByText('Please check these entries')).toBeInTheDocument();
+    expect(screen.getByText(/BAI515A normalised to BCS515A/)).toBeInTheDocument();
+
+    // Download buttons
+    expect(screen.getByTestId('download-excel-btn')).toHaveAttribute('href', '/api/download/test-uuid-1234/xlsx');
+
+    // Watermark switch on by default
+    const switchBtn = screen.getByTestId('watermark-switch');
+    const statusText = screen.getByTestId('watermark-status-text');
+    const pdfBtn = screen.getByTestId('download-pdf-btn');
+
+    expect(switchBtn).toHaveAttribute('aria-checked', 'true');
+    expect(statusText).toHaveTextContent('On');
+    expect(pdfBtn).toHaveAttribute('href', '/api/download/test-uuid-1234/pdf?watermark=true');
+
+    // Toggle switch OFF
+    fireEvent.click(switchBtn);
+    expect(switchBtn).toHaveAttribute('aria-checked', 'false');
+    expect(statusText).toHaveTextContent('Off');
+    expect(pdfBtn).toHaveAttribute('href', '/api/download/test-uuid-1234/pdf?watermark=false');
+    expect(localStorage.getItem('librereq_pdf_watermark')).toBe('false');
+
+    // Collapsible preview
+    const previewToggle = screen.getByTestId('preview-toggle-btn');
+    fireEvent.click(previewToggle);
+    expect(screen.getByText('Software Engineering A Practitioners approach')).toBeInTheDocument();
+    expect(screen.getByText('Roger S. Pressman')).toBeInTheDocument();
+
+    // "Process another syllabus" button resets back to UPLOAD state
+    fireEvent.click(screen.getByTestId('reset-btn'));
+    expect(screen.getByText('Upload a VTU syllabus PDF to generate the Books Indent')).toBeInTheDocument();
+  });
+
+  it('Watermark Switch: respects pre-existing browser localStorage preference', () => {
+    localStorage.setItem('librereq_pdf_watermark', 'false');
+
+    const dummyData = {
+      syllabus_id: 'abc',
+      downloads: { xlsx: '/api/download/abc/xlsx', pdf: '/api/download/abc/pdf' },
+      watermark_default: true,
+      courses: []
+    };
+
+    render(<ResultView data={dummyData} onReset={() => {}} />);
+
+    const switchBtn = screen.getByTestId('watermark-switch');
+    const statusText = screen.getByTestId('watermark-status-text');
+    const pdfBtn = screen.getByTestId('download-pdf-btn');
+
+    // Should initialize to OFF because localStorage had 'false'
+    expect(switchBtn).toHaveAttribute('aria-checked', 'false');
+    expect(statusText).toHaveTextContent('Off');
+    expect(pdfBtn).toHaveAttribute('href', '/api/download/abc/pdf?watermark=false');
+
+    // Toggling ON updates localStorage and PDF href
+    fireEvent.click(switchBtn);
+    expect(switchBtn).toHaveAttribute('aria-checked', 'true');
+    expect(statusText).toHaveTextContent('On');
+    expect(pdfBtn).toHaveAttribute('href', '/api/download/abc/pdf?watermark=true');
+    expect(localStorage.getItem('librereq_pdf_watermark')).toBe('true');
+  });
+});
