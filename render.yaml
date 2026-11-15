@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: librereq
+    env: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: oregon
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 8000
+      - key: CLASS_STRENGTH
+        value: "180"
+      - key: MAX_UPLOAD_MB
+        value: "20"
+      - key: COPIES_TEXT
+        value: ""
+      - key: COPIES_REFERENCE
+        value: ""
+      - key: STORAGE_DIR
+        value: "/app/backend/storage"
+      - key: WATERMARK_TEXT
+        value: "K.S. INSTITUTE OF TECHNOLOGY"
+      - key: WATERMARK_ENABLED_DEFAULT
+        value: "true"
+      - key: DEPARTMENT_NAME
+        value: "Computer Science & Engineering"
+      - key: FRONTEND_DIST
+        value: "/app/frontend/dist"

@@ -1,0 +1,16 @@
+.git
+.gitignore
+.pytest_cache
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.env
+backend/.env
+frontend/node_modules
+frontend/dist
+backend/storage/*.pdf
+backend/storage/*.xlsx
+backend/storage/*.tmp
+backend/storage/check/
+backend/storage/librereq.db*
