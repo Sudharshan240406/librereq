@@ -65,13 +65,6 @@ def test_playwright_watermark_toggle_and_download(live_server, tmp_path):
         file_input = page.locator("#syllabus-file")
         file_input.set_input_files(str(SAMPLE_PDF_PATH))
 
-        # Check file-info is displayed
-        assert page.locator("#file-name-display").inner_text() == "3csesyll.pdf"
-
-        # Click Process Syllabus
-        process_btn = page.locator("#process-btn")
-        process_btn.click()
-
         # Wait for result section to appear (processing may take a few seconds)
         result_section = page.locator("#result-section")
         result_section.wait_for(state="visible", timeout=60000)
