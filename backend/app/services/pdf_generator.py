@@ -3,6 +3,8 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
+import threading
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
 
@@ -15,6 +17,9 @@ from reportlab.lib.units import inch
 from app.services.template_engine import IndentTemplate
 
 logger = logging.getLogger(__name__)
+
+# Concurrency lock to ensure only ONE LibreOffice conversion runs at a time
+_libreoffice_lock = threading.Lock()
 
 
 def find_libreoffice_executable() -> Optional[str]:
@@ -37,9 +42,18 @@ def find_libreoffice_executable() -> Optional[str]:
     return None
 
 
-def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path) -> bool:
+def is_libreoffice_available() -> bool:
+    """Returns True if LibreOffice executable is available on this system."""
+    return find_libreoffice_executable() is not None
+
+
+def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path, timeout_seconds: int = 60) -> bool:
     """
     Attempts to convert an Excel workbook to PDF using headless LibreOffice.
+    Hardened with:
+    - Unique -env:UserInstallation temporary directory per conversion.
+    - 60 s subprocess timeout.
+    - Concurrency lock (allow only ONE conversion at a time).
     Returns True if conversion succeeds, False otherwise.
     """
     soffice = find_libreoffice_executable()
@@ -48,9 +62,13 @@ def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path) -> boo
         return False
 
     out_dir = str(output_pdf_path.parent.resolve())
+    temp_profile_dir = Path(tempfile.mkdtemp(prefix="lo_profile_"))
+
     try:
+        user_url = temp_profile_dir.resolve().as_uri()
         cmd = [
             soffice,
+            f"-env:UserInstallation={user_url}",
             "--headless",
             "--convert-to",
             "pdf:calc_pdf_Export",
@@ -58,17 +76,34 @@ def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path) -> boo
             out_dir,
             str(xlsx_path.resolve())
         ]
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, check=False)
+
+        with _libreoffice_lock:
+            res = subprocess.run(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=timeout_seconds,
+                check=False
+            )
+
         if res.returncode == 0:
             expected_converted_name = xlsx_path.stem + ".pdf"
             converted_file = output_pdf_path.parent / expected_converted_name
             if converted_file.exists() and converted_file.stat().st_size > 0:
-                if converted_file != output_pdf_path:
+                if converted_file.resolve() != output_pdf_path.resolve():
                     shutil.move(str(converted_file), str(output_pdf_path))
                 return True
-        logger.warning("LibreOffice conversion failed with code %s: %s", res.returncode, res.stderr.decode("utf-8", errors="ignore"))
+        logger.warning(
+            "LibreOffice conversion failed with code %s: %s",
+            res.returncode,
+            res.stderr.decode("utf-8", errors="ignore")
+        )
+    except subprocess.TimeoutExpired:
+        logger.warning("LibreOffice conversion timed out after %d seconds.", timeout_seconds)
     except Exception as exc:
         logger.warning("LibreOffice conversion raised exception: %s", exc)
+    finally:
+        shutil.rmtree(temp_profile_dir, ignore_errors=True)
 
     return False
 
@@ -398,34 +433,37 @@ def generate_pdf(
     # 1. Try LibreOffice
     soffice = find_libreoffice_executable()
     if soffice:
-        if convert_xlsx_with_libreoffice(xlsx_path, output_pdf_path):
-            data_count = count_data_rows_on_last_pdf_page(output_pdf_path, rows)
-            logger.info("Initial LibreOffice PDF produced with %d data rows on last page", data_count)
+        try:
+            if convert_xlsx_with_libreoffice(xlsx_path, output_pdf_path):
+                data_count = count_data_rows_on_last_pdf_page(output_pdf_path, rows)
+                logger.info("Initial LibreOffice PDF produced with %d data rows on last page", data_count)
 
-            k = 2
-            attempts = 1
-            max_attempts = 5
-            while data_count < 2 and attempts < max_attempts and k <= len(rows):
-                logger.info(
-                    "Last page has %d data rows (< 2). Attempt %d: inserting page break before last %d data rows",
-                    data_count, attempts + 1, k
-                )
-                generate_books_indent_xlsx(
-                    template,
-                    rows,
-                    xlsx_path,
-                    department_name=department_name,
-                    break_before_last_rows=k
-                )
-                if convert_xlsx_with_libreoffice(xlsx_path, output_pdf_path):
-                    data_count = count_data_rows_on_last_pdf_page(output_pdf_path, rows)
-                    logger.info("Attempt %d produced PDF with %d data rows on last page", attempts + 1, data_count)
-                    if data_count >= 2:
-                        break
-                k += 1
-                attempts += 1
+                k = 2
+                attempts = 1
+                max_attempts = 5
+                while data_count < 2 and attempts < max_attempts and k <= len(rows):
+                    logger.info(
+                        "Last page has %d data rows (< 2). Attempt %d: inserting page break before last %d data rows",
+                        data_count, attempts + 1, k
+                    )
+                    generate_books_indent_xlsx(
+                        template,
+                        rows,
+                        xlsx_path,
+                        department_name=department_name,
+                        break_before_last_rows=k
+                    )
+                    if convert_xlsx_with_libreoffice(xlsx_path, output_pdf_path):
+                        data_count = count_data_rows_on_last_pdf_page(output_pdf_path, rows)
+                        logger.info("Attempt %d produced PDF with %d data rows on last page", attempts + 1, data_count)
+                        if data_count >= 2:
+                            break
+                    k += 1
+                    attempts += 1
 
-            return output_pdf_path, "libreoffice"
+                return output_pdf_path, "libreoffice"
+        except Exception as exc:
+            logger.warning("LibreOffice conversion failed or raised exception: %s; falling back to ReportLab", exc)
 
     # 2. Fallback: ReportLab
     generate_pdf_with_reportlab(template, rows, output_pdf_path, department_name=department_name)

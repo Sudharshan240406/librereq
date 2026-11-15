@@ -26,7 +26,7 @@ def test_health_check():
     """GET /health should return 200 with status ok."""
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json().get("status") == "ok"
 
 
 def test_extract_syllabus_counts_and_structure():

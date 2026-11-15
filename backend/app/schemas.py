@@ -46,6 +46,7 @@ class ProcessResponse(BaseModel):
     pdf_method: str = Field(description="Engine used to produce PDF: 'libreoffice' or 'reportlab'")
     watermark_default: bool = Field(default=True, description="Default watermark setting for PDF downloads")
     downloads: DownloadLinks = Field(description="Direct download links")
+    courses: List[Course] = Field(default_factory=list, description="Extracted courses and books for preview")
 
 
 class ErrorResponse(BaseModel):

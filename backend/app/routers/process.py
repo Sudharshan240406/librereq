@@ -229,5 +229,6 @@ async def process_syllabus(
         downloads=DownloadLinks(
             xlsx=f"/api/download/{syllabus_id}/xlsx",
             pdf=f"/api/download/{syllabus_id}/pdf"
-        )
+        ),
+        courses=extracted_courses
     )

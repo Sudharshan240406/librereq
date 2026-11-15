@@ -12,19 +12,24 @@ MAX_UPLOAD_MB: int = int(os.getenv("MAX_UPLOAD_MB", "20"))
 MAX_UPLOAD_BYTES: int = MAX_UPLOAD_MB * 1024 * 1024
 
 # Copies requested defaults (None => leave cell empty)
-COPIES_TEXT: Optional[int] = None
-COPIES_REFERENCE: Optional[int] = None
+COPIES_TEXT: Optional[int] = int(os.getenv("COPIES_TEXT")) if os.getenv("COPIES_TEXT") else None
+COPIES_REFERENCE: Optional[int] = int(os.getenv("COPIES_REFERENCE")) if os.getenv("COPIES_REFERENCE") else None
 
 # Default department
 DEPARTMENT_NAME: str = os.getenv("DEPARTMENT_NAME", "Computer Science & Engineering")
 
-# Storage directory for uploaded/generated files
+# Base directory
 BASE_DIR: Path = Path(__file__).resolve().parent.parent
-STORAGE_DIR: Path = BASE_DIR / "storage"
+
+# Storage directory for uploaded/generated files (configurable via env var)
+STORAGE_DIR: Path = Path(os.getenv("STORAGE_DIR", str(BASE_DIR / "storage")))
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
 # Templates directory
 TEMPLATE_DIR: Path = BASE_DIR / "templates"
+
+# Frontend production build distribution directory
+FRONTEND_DIST: Path = Path(os.getenv("FRONTEND_DIST", str(BASE_DIR.parent / "frontend" / "dist")))
 
 # Static directory for web UI
 STATIC_DIR: Path = Path(__file__).resolve().parent / "static"
