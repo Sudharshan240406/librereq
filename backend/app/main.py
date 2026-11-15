@@ -1,10 +1,12 @@
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.config import STATIC_DIR
 from app.db.session import init_db
 from app.routers.extract import router as extract_router
 from app.routers.process import router as process_router
@@ -38,6 +40,25 @@ app = FastAPI(
 async def health_check():
     """Health check endpoint to verify server readiness."""
     return {"status": "ok"}
+
+
+# UI Endpoints
+@app.get("/", tags=["UI"], summary="LibreReq Web Application")
+async def serve_index():
+    """Serves the main LibreReq UI for syllabus upload and indent generation."""
+    index_file = STATIC_DIR / "index.html"
+    return FileResponse(str(index_file))
+
+
+@app.get("/result", tags=["UI"], summary="LibreReq Result Page")
+async def serve_result():
+    """Serves the LibreReq result page."""
+    index_file = STATIC_DIR / "index.html"
+    return FileResponse(str(index_file))
+
+
+# Mount static directory
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
 # Include API routers

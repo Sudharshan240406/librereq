@@ -44,6 +44,7 @@ class ProcessResponse(BaseModel):
     book_count: int = Field(description="Total books extracted")
     warnings: List[str] = Field(default_factory=list, description="Extraction warnings")
     pdf_method: str = Field(description="Engine used to produce PDF: 'libreoffice' or 'reportlab'")
+    watermark_default: bool = Field(default=True, description="Default watermark setting for PDF downloads")
     downloads: DownloadLinks = Field(description="Direct download links")
 
 

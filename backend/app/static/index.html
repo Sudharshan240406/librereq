@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LibreReq — Intelligent Book Requirement Management System</title>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-hover: #1e40af;
+      --accent: #2563eb;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --warning: #b45309;
+      --warning-bg: #fef3c7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 10px;
+      --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 2rem 1rem;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .institution-tag {
+      display: inline-block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.25rem;
+    }
+
+    h1 {
+      font-size: 2rem;
+      color: var(--primary);
+      margin-bottom: 0.5rem;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 1rem;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+    }
+
+    .upload-zone {
+      border: 2px dashed var(--accent);
+      border-radius: var(--radius);
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      background: #eff6ff;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .upload-zone:hover, .upload-zone.dragover {
+      background: #dbeafe;
+      border-color: var(--primary);
+    }
+
+    .upload-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .upload-prompt {
+      font-weight: 600;
+      color: var(--primary);
+      margin-bottom: 0.25rem;
+    }
+
+    .upload-sub {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .file-selected {
+      margin-top: 1rem;
+      padding: 0.75rem 1rem;
+      background: #f1f5f9;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.75rem 1.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+      gap: 0.5rem;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+      width: 100%;
+      margin-top: 1.25rem;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-excel {
+      background: #047857;
+      color: white;
+    }
+    .btn-excel:hover {
+      background: #065f46;
+    }
+
+    .btn-pdf {
+      background: #dc2626;
+      color: white;
+    }
+    .btn-pdf:hover {
+      background: #b91c1c;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 1.25rem;
+      height: 1.25rem;
+      border: 3px solid rgba(255,255,255,0.3);
+      border-radius: 50%;
+      border-top-color: #fff;
+      animation: spin 1s ease-in-out infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .alert {
+      padding: 1rem;
+      border-radius: 6px;
+      margin-bottom: 1.5rem;
+      font-size: 0.875rem;
+    }
+
+    .alert-danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid #fca5a5;
+    }
+
+    .alert-warning {
+      background: var(--warning-bg);
+      color: var(--warning);
+      border: 1px solid #fcd34d;
+    }
+
+    /* Result Section */
+    #result-section {
+      display: none;
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .badge-success {
+      background: var(--success-bg);
+      color: var(--success);
+      padding: 0.25rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 1rem;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 0.25rem;
+    }
+
+    .download-actions-card {
+      background: #f1f5f9;
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-top: 1.5rem;
+    }
+
+    .actions-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center;
+      margin-top: 1rem;
+    }
+
+    /* Watermark Switch Component */
+    .switch-control-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: white;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    }
+
+    .switch-label {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .switch-wrapper {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Accessible Switch Button */
+    .switch-btn {
+      position: relative;
+      width: 48px;
+      height: 26px;
+      background-color: #cbd5e1;
+      border-radius: 9999px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+      outline: none;
+      padding: 0;
+    }
+
+    .switch-btn:focus-visible {
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.4);
+    }
+
+    .switch-btn.active {
+      background-color: var(--accent);
+    }
+
+    .switch-thumb {
+      display: block;
+      width: 20px;
+      height: 20px;
+      background-color: white;
+      border-radius: 50%;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      transform: translateX(2px);
+      transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .switch-btn.active .switch-thumb {
+      transform: translateX(24px);
+    }
+
+    .status-text {
+      font-size: 0.875rem;
+      font-weight: 700;
+      min-width: 24px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .status-text.on {
+      color: var(--accent);
+    }
+
+    .status-text.off {
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="institution-tag">K.S. Institute of Technology</div>
+      <h1>LibreReq</h1>
+      <p class="subtitle">Intelligent Book Requirement Management System & Books Indent Generator</p>
+    </header>
+
+    <!-- Error Banner -->
+    <div id="error-banner" class="alert alert-danger" style="display: none;"></div>
+
+    <!-- Upload Section -->
+    <section id="upload-section" class="card">
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('syllabus-file').click();">
+        <div class="upload-icon">📄</div>
+        <div class="upload-prompt">Click or drag & drop VTU Syllabus PDF</div>
+        <div class="upload-sub">Supports official VTU Syllabus PDFs (up to 20 MB)</div>
+        <input type="file" id="syllabus-file" accept=".pdf" onchange="handleFileSelect(event)" />
+      </div>
+
+      <div id="file-info" class="file-selected" style="display: none;">
+        <span id="file-name-display"></span>
+        <span id="file-size-display" style="color: var(--text-muted);"></span>
+      </div>
+
+      <button id="process-btn" class="btn btn-primary" onclick="processSyllabus()" disabled>
+        Process Syllabus & Generate Indent
+      </button>
+    </section>
+
+    <!-- Result Section -->
+    <section id="result-section" class="card">
+      <div class="result-header">
+        <div>
+          <h2 style="font-size: 1.5rem; color: var(--primary);">Generated Books Indent</h2>
+          <p id="result-syllabus-id" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;"></p>
+        </div>
+        <span class="badge-success">Ready for Download</span>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Semester</div>
+          <div class="stat-value" id="summary-semester">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Courses Extracted</div>
+          <div class="stat-value" id="summary-courses">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Books Total</div>
+          <div class="stat-value" id="summary-books">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">PDF Engine</div>
+          <div class="stat-value" id="summary-pdf-method" style="font-size: 1.1rem; text-transform: uppercase;">-</div>
+        </div>
+      </div>
+
+      <!-- Warnings list -->
+      <div id="warnings-card" class="alert alert-warning" style="display: none;">
+        <strong>Notice:</strong>
+        <ul id="warnings-list" style="margin-top: 0.5rem; padding-left: 1.25rem;"></ul>
+      </div>
+
+      <!-- Downloads Card -->
+      <div class="download-actions-card">
+        <h3 style="font-size: 1.1rem; margin-bottom: 0.5rem; color: var(--text);">Download Official KSIT Indent</h3>
+        <p style="font-size: 0.875rem; color: var(--text-muted);">
+          Official landscape Books Indent form with continuous serial numbers, publisher/edition formatting, and approval signature block.
+        </p>
+
+        <div class="actions-grid">
+          <!-- Excel Download -->
+          <a id="download-excel-link" class="btn btn-excel" href="#" download>
+            📊 Download Excel (.xlsx)
+          </a>
+
+          <!-- PDF Download -->
+          <a id="download-pdf-link" class="btn btn-pdf" href="#" download>
+            📑 Download PDF (.pdf)
+          </a>
+
+          <!-- Watermark Switch -->
+          <div class="switch-control-group">
+            <label for="watermark-toggle" id="watermark-label" class="switch-label">KSIT watermark on PDF</label>
+            <div class="switch-wrapper">
+              <button type="button"
+                      role="switch"
+                      id="watermark-toggle"
+                      aria-labelledby="watermark-label"
+                      aria-checked="true"
+                      tabindex="0"
+                      class="switch-btn active"
+                      onclick="toggleWatermark()"
+                      onkeydown="handleSwitchKeydown(event)">
+                <span class="switch-thumb"></span>
+              </button>
+              <span id="watermark-status-text" class="status-text on" aria-live="polite">On</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'librereq_pdf_watermark';
+    let currentSyllabusId = null;
+    let selectedFile = null;
+
+    // Get stored watermark setting or default to true
+    function getStoredWatermarkSetting(defaultVal = true) {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored !== null) {
+        return stored === 'true';
+      }
+      return defaultVal;
+    }
+
+    // Apply switch state to DOM and update PDF link
+    function applyWatermarkState(enabled) {
+      const toggle = document.getElementById('watermark-toggle');
+      const statusText = document.getElementById('watermark-status-text');
+
+      if (enabled) {
+        toggle.classList.add('active');
+        toggle.setAttribute('aria-checked', 'true');
+        statusText.textContent = 'On';
+        statusText.className = 'status-text on';
+      } else {
+        toggle.classList.remove('active');
+        toggle.setAttribute('aria-checked', 'false');
+        statusText.textContent = 'Off';
+        statusText.className = 'status-text off';
+      }
+
+      localStorage.setItem(STORAGE_KEY, enabled ? 'true' : 'false');
+      updatePdfDownloadLink(enabled);
+    }
+
+    function toggleWatermark() {
+      const toggle = document.getElementById('watermark-toggle');
+      const currentState = toggle.getAttribute('aria-checked') === 'true';
+      applyWatermarkState(!currentState);
+    }
+
+    function handleSwitchKeydown(e) {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        toggleWatermark();
+      }
+    }
+
+    function updatePdfDownloadLink(watermarkEnabled) {
+      if (!currentSyllabusId) return;
+      const pdfLink = document.getElementById('download-pdf-link');
+      pdfLink.href = `/api/download/${currentSyllabusId}/pdf?watermark=${watermarkEnabled}`;
+    }
+
+    function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      selectedFile = file;
+      document.getElementById('file-info').style.display = 'flex';
+      document.getElementById('file-name-display').textContent = file.name;
+      document.getElementById('file-size-display').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+      document.getElementById('process-btn').disabled = false;
+      document.getElementById('error-banner').style.display = 'none';
+    }
+
+    // Drag and drop handlers
+    const dropZone = document.getElementById('drop-zone');
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('dragover');
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        const file = e.dataTransfer.files[0];
+        document.getElementById('syllabus-file').files = e.dataTransfer.files;
+        handleFileSelect({ target: { files: [file] } });
+      }
+    });
+
+    async function processSyllabus() {
+      if (!selectedFile) return;
+
+      const btn = document.getElementById('process-btn');
+      const errBanner = document.getElementById('error-banner');
+      errBanner.style.display = 'none';
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Extracting & Generating...';
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+
+      try {
+        const res = await fetch('/api/process', {
+          method: 'POST',
+          body: formData
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.message || 'Processing failed');
+        }
+
+        renderResult(data);
+      } catch (err) {
+        errBanner.textContent = err.message || 'An unexpected error occurred during processing.';
+        errBanner.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = 'Process Syllabus & Generate Indent';
+      }
+    }
+
+    function renderResult(data) {
+      currentSyllabusId = data.syllabus_id;
+      document.getElementById('result-syllabus-id').textContent = 'Syllabus Reference ID: ' + data.syllabus_id;
+      document.getElementById('summary-semester').textContent = data.semester || 'V';
+      document.getElementById('summary-courses').textContent = data.course_count || 0;
+      document.getElementById('summary-books').textContent = data.book_count || 0;
+      document.getElementById('summary-pdf-method').textContent = data.pdf_method || 'libreoffice';
+
+      // Excel link
+      document.getElementById('download-excel-link').href = data.downloads.xlsx;
+
+      // Warnings
+      const warningsCard = document.getElementById('warnings-card');
+      const warningsList = document.getElementById('warnings-list');
+      if (data.warnings && data.warnings.length > 0) {
+        warningsList.innerHTML = '';
+        data.warnings.forEach(w => {
+          const li = document.createElement('li');
+          li.textContent = w;
+          warningsList.appendChild(li);
+        });
+        warningsCard.style.display = 'block';
+      } else {
+        warningsCard.style.display = 'none';
+      }
+
+      // Initialize watermark switch with saved browser preference or API default
+      const defaultWatermark = (data.watermark_default !== undefined) ? data.watermark_default : true;
+      const initialWatermark = getStoredWatermarkSetting(defaultWatermark);
+      applyWatermarkState(initialWatermark);
+
+      // Show result section
+      const resultSec = document.getElementById('result-section');
+      resultSec.style.display = 'block';
+      resultSec.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // Auto-load if ?id= query param present
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const syllabusId = params.get('id');
+      const initialWatermark = getStoredWatermarkSetting(true);
+      applyWatermarkState(initialWatermark);
+
+      if (syllabusId) {
+        currentSyllabusId = syllabusId;
+        document.getElementById('result-syllabus-id').textContent = 'Syllabus Reference ID: ' + syllabusId;
+        document.getElementById('download-excel-link').href = `/api/download/${syllabusId}/xlsx`;
+        updatePdfDownloadLink(initialWatermark);
+        document.getElementById('result-section').style.display = 'block';
+      }
+    });
+  </script>
+</body>
+</html>

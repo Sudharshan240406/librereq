@@ -5,7 +5,14 @@ from fastapi import APIRouter, UploadFile, File, Depends, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.config import CLASS_STRENGTH, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, STORAGE_DIR, DEPARTMENT_NAME
+from app.config import (
+    CLASS_STRENGTH,
+    MAX_UPLOAD_BYTES,
+    MAX_UPLOAD_MB,
+    STORAGE_DIR,
+    DEPARTMENT_NAME,
+    WATERMARK_ENABLED_DEFAULT,
+)
 from app.db.session import get_db, init_db
 from app.db.models import SyllabusModel, CourseModel, BookModel, ExportModel
 from app.schemas import ProcessResponse, DownloadLinks, ErrorResponse, Course
@@ -218,6 +225,7 @@ async def process_syllabus(
         book_count=total_books,
         warnings=all_warnings,
         pdf_method=pdf_method,
+        watermark_default=WATERMARK_ENABLED_DEFAULT,
         downloads=DownloadLinks(
             xlsx=f"/api/download/{syllabus_id}/xlsx",
             pdf=f"/api/download/{syllabus_id}/pdf"

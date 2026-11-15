@@ -1,12 +1,15 @@
 import os
 from pathlib import Path
-from fastapi import APIRouter, Depends, status
+from typing import Optional
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.orm import Session
 
+from app.config import WATERMARK_ENABLED_DEFAULT
 from app.db.session import get_db
 from app.db.models import SyllabusModel, ExportModel
 from app.schemas import ErrorResponse
+from app.services.watermark import apply_watermark_to_pdf
 
 router = APIRouter(prefix="/api", tags=["Downloads"])
 
@@ -29,11 +32,18 @@ MIME_TYPES = {
 async def download_export(
     syllabus_id: str,
     file_format: str,
+    watermark: Optional[bool] = Query(None, description="Whether to apply KSIT watermark to downloaded PDF (default from server settings)"),
     db: Session = Depends(get_db)
 ):
     """
     Downloads an exported artifact (.xlsx or .pdf) for a processed syllabus.
     Returns appropriate Content-Type and a user-friendly safe filename (e.g. Books_Indent_V_Sem.xlsx).
+
+    For PDF:
+    - If watermark is true (or omitted and default is true), applies a light grey diagonal
+      watermark (and optional logo) behind the table content before serving.
+    - If watermark is false, serves the clean, untouched PDF from storage.
+    - Excel files are never watermarked.
     """
     fmt = file_format.lower()
     if fmt == "excel":
@@ -75,8 +85,19 @@ async def download_export(
     clean_sem = syllabus.semester.replace(" ", "_").replace("/", "_")
     download_filename = f"Books_Indent_{clean_sem}_Sem.{fmt}"
 
+    file_to_serve = export_record.path
+
+    if fmt == "pdf":
+        apply_wm = WATERMARK_ENABLED_DEFAULT if watermark is None else watermark
+        if apply_wm:
+            clean_path = Path(export_record.path)
+            cached_wm_path = clean_path.parent / f"{clean_path.stem}_watermarked.pdf"
+            if not cached_wm_path.exists() or cached_wm_path.stat().st_mtime < clean_path.stat().st_mtime:
+                apply_watermark_to_pdf(clean_path, cached_wm_path)
+            file_to_serve = str(cached_wm_path)
+
     return FileResponse(
-        path=export_record.path,
+        path=file_to_serve,
         media_type=MIME_TYPES[fmt],
         filename=download_filename
     )

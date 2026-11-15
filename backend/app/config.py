@@ -26,5 +26,18 @@ STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 # Templates directory
 TEMPLATE_DIR: Path = BASE_DIR / "templates"
 
+# Static directory for web UI
+STATIC_DIR: Path = Path(__file__).resolve().parent / "static"
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
+
+# Assets directory for optional logo, icons
+ASSETS_DIR: Path = BASE_DIR / "assets"
+ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+LOGO_PATH: Path = ASSETS_DIR / "ksit_logo.png"
+
+# Watermark settings
+WATERMARK_ENABLED_DEFAULT: bool = os.getenv("WATERMARK_ENABLED_DEFAULT", "true").lower() in ("true", "1", "yes")
+WATERMARK_TEXT: str = os.getenv("WATERMARK_TEXT", "K.S. INSTITUTE OF TECHNOLOGY")
+
 # SQLite Database URL
 DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{STORAGE_DIR / 'librereq.db'}")
