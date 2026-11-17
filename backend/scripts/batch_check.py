@@ -47,6 +47,7 @@ def run_batch_check(samples_dir: Path = SAMPLES_MORE_DIR):
 
             if response.status_code == 200:
                 data = response.json()
+                semester = str(data.get("semester", "—"))
                 courses = str(data.get("course_count", 0))
                 books = str(data.get("book_count", 0))
                 warnings_list = data.get("warnings", [])
@@ -55,6 +56,7 @@ def run_batch_check(samples_dir: Path = SAMPLES_MORE_DIR):
                 pdf_method = data.get("pdf_method", "—")
             else:
                 data = response.json()
+                semester = "—"
                 courses = "—"
                 books = "—"
                 warnings = "—"
@@ -62,6 +64,7 @@ def run_batch_check(samples_dir: Path = SAMPLES_MORE_DIR):
                 pdf_method = "—"
 
         except Exception as exc:
+            semester = "—"
             courses = "—"
             books = "—"
             warnings = "—"
@@ -70,6 +73,7 @@ def run_batch_check(samples_dir: Path = SAMPLES_MORE_DIR):
 
         results.append({
             "file": filename,
+            "semester": semester,
             "courses": courses,
             "books": books,
             "warnings": warnings,
@@ -80,6 +84,7 @@ def run_batch_check(samples_dir: Path = SAMPLES_MORE_DIR):
     # Print formatted table
     col_widths = {
         "file": max(24, max(len(r["file"]) for r in results)),
+        "semester": 10,
         "courses": 9,
         "books": 7,
         "warnings": 16,
@@ -89,6 +94,7 @@ def run_batch_check(samples_dir: Path = SAMPLES_MORE_DIR):
 
     header = (
         f"{'File':<{col_widths['file']}} | "
+        f"{'Semester':<{col_widths['semester']}} | "
         f"{'Courses':<{col_widths['courses']}} | "
         f"{'Books':<{col_widths['books']}} | "
         f"{'Warnings':<{col_widths['warnings']}} | "
@@ -102,6 +108,7 @@ def run_batch_check(samples_dir: Path = SAMPLES_MORE_DIR):
     for r in results:
         print(
             f"{r['file']:<{col_widths['file']}} | "
+            f"{r['semester']:<{col_widths['semester']}} | "
             f"{r['courses']:<{col_widths['courses']}} | "
             f"{r['books']:<{col_widths['books']}} | "
             f"{r['warnings']:<{col_widths['warnings']}} | "

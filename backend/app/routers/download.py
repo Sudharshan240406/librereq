@@ -82,7 +82,8 @@ async def download_export(
             }
         )
 
-    clean_sem = syllabus.semester.replace(" ", "_").replace("/", "_")
+    import re
+    clean_sem = re.sub(r'[\s,]+', '-', syllabus.semester.strip())
     download_filename = f"Books_Indent_{clean_sem}_Sem.{fmt}"
 
     file_to_serve = export_record.path

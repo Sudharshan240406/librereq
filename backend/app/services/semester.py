@@ -49,27 +49,23 @@ def normalize_semester(val: Optional[str]) -> str:
 def extract_semester_digit_from_code(course_code: str) -> Optional[int]:
     """
     Extracts the semester digit from a VTU course code.
-    E.g. BCS501 -> 5, BCSL504 -> 5, BCS515A -> 5, 21CS51 -> 5
+    E.g. BCS501 -> 5, BCSL504 -> 5, BCS515A -> 5, 21CS51 -> 5,
+    1BMATCS301 -> 3, 1BCS302 -> 3, 1BCSL307A -> 3, 1BCP308 -> 3.
+    The semester digit is the first digit of its 3-digit number (following the department letters),
+    NOT any leading scheme/stream digit like '1'.
     """
     if not course_code:
         return None
 
     code = course_code.strip().upper()
-    # Pattern 1: Leading letters followed by digit, e.g. BCS501, BCSL504, BAI515A
-    m = re.match(r'^[A-Z]+(\d)', code)
+    # In all VTU schemes, the semester digit is the first digit following the department/subject letters
+    m = re.search(r'[A-Z]+(\d)', code)
     if m:
         digit = int(m.group(1))
         if 1 <= digit <= 8:
             return digit
 
-    # Pattern 2: Two-digit scheme year + department + semester digit, e.g. 21CS51 -> 5
-    m2 = re.match(r'^\d{2}[A-Z]+(\d)', code)
-    if m2:
-        digit = int(m2.group(1))
-        if 1 <= digit <= 8:
-            return digit
-
-    # Fallback: first digit in string
+    # Fallback: first valid digit in string
     digits = [int(c) for c in code if c.isdigit() and 1 <= int(c) <= 8]
     return digits[0] if digits else None
 

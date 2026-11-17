@@ -135,11 +135,11 @@ async def process_syllabus(
         ))
 
     # 6. Overall semester
+    # Mixed semesters: sorted unique list joined with ", " (e.g. "III, IV")
     if semesters_found:
-        counts = {}
-        for s in semesters_found:
-            counts[s] = counts.get(s, 0) + 1
-        overall_semester = max(counts, key=counts.get)
+        from app.services.semester import ROMAN_TO_ARABIC
+        unique_sems = sorted(list(set(semesters_found)), key=lambda s: ROMAN_TO_ARABIC.get(s, 99))
+        overall_semester = ", ".join(unique_sems)
     else:
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

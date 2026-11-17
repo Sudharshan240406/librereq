@@ -84,26 +84,42 @@ def split_courses(pages: List[PageData]) -> List[CourseRawData]:
                     if next_tokens and re.match(r'^[A-Za-z0-9]{5,16}$', next_tokens[0]):
                         code_match = next_tokens[0]
 
-                # Extract Semester and Title from preceding lines
-                for j in range(max(0, i - 6), i):
-                    l_strip = lines[j].strip()
-                    if "Semester" in l_strip:
-                        parts = l_strip.split("Semester", 1)
-                        after_sem = parts[1].strip()
-                        if after_sem:
-                            sem_candidate = after_sem.split()[0]
-                        elif j + 1 < i:
-                            # Semester value on the following line (e.g. "V" or "5")
-                            next_val = lines[j + 1].strip()
-                            if next_val:
-                                sem_candidate = next_val.split()[0]
+                # Extract Title: line above Course Code (skipping noise, template, and semester labels)
+                for k in range(i - 1, max(-1, i - 8), -1):
+                    cand = lines[k].strip()
+                    if re.match(r'^(?:Annexure|Template|VTU|MKV|Page|\d+)\b', cand, re.IGNORECASE):
+                        continue
+                    if cand.upper() in ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', '1', '2', '3', '4', '5', '6', '7', '8', 'SEMESTER']:
+                        continue
+                    if re.match(r'^(?:Scheme|Type of Course)\b', cand, re.IGNORECASE):
+                        continue
+                    title_candidate = cand
+                    break
 
-                        # Check title candidate
-                        if parts[0].strip():
-                            title_candidate = _clean_title(parts[0])
-                        elif j > 0:
-                            title_candidate = _clean_title(lines[j - 1])
-                        break
+                # Extract Semester: read ONLY from header row (before or after Course Code),
+                # never from text like "Semester End Examination" or "Semester (1-8)" or "per semester"
+                header_indices = list(range(max(0, i - 6), i)) + list(range(i, min(len(lines), i + 15)))
+                for k in header_indices:
+                    cand_line = lines[k].strip()
+                    cand_lower = cand_line.lower()
+                    if any(bad in cand_lower for bad in ['per semester', 'semester end', 'semester (', 'semester ci']):
+                        continue
+
+                    # Case 1: "Semester | 3", "Semester : V", "Semester 3"
+                    m_same = re.search(r'\bSemester\b\s*[:|]?\s*([0-9IVX]+)\b', cand_line, re.IGNORECASE)
+                    if m_same:
+                        norm = normalize_semester(m_same.group(1))
+                        if norm:
+                            sem_candidate = norm
+                            break
+
+                    # Case 2: "Semester" on its own line, value on the next line
+                    if re.match(r'^Semester\s*[:|]?$', cand_line, re.IGNORECASE) and k + 1 < len(lines):
+                        norm = normalize_semester(lines[k + 1].strip())
+                        if norm:
+                            sem_candidate = norm
+                            break
+
                 break
 
         # Fallback to tables if extracted

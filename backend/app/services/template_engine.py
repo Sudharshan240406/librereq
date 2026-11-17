@@ -81,7 +81,8 @@ def prepare_indent_rows(
             book_type_label = "Text book" if book.type == "text" else "Reference"
 
             # F: '{semester} Sem ({class_strength})'
-            sem_strength = f"{semester} Sem ({strength})"
+            course_sem = course.semester if course.semester else semester
+            sem_strength = f"{course_sem} Sem ({strength})"
 
             # G: No. of Copies Requested
             if book.type == "text":
