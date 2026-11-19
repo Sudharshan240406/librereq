@@ -9,19 +9,16 @@ export default function UploadView({ onFileSelected, onError }) {
   const validateAndProceed = (file) => {
     if (!file) return;
 
-    // Check file size (0 bytes)
     if (file.size === 0) {
       onError('EMPTY_FILE');
       return;
     }
 
-    // Check file size (> 20 MB)
     if (file.size > MAX_SIZE_BYTES) {
       onError('FILE_TOO_LARGE');
       return;
     }
 
-    // Check file extension
     const name = file.name || '';
     if (!name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
       onError('INVALID_FILE_TYPE');
@@ -56,15 +53,9 @@ export default function UploadView({ onFileSelected, onError }) {
   };
 
   return (
-    <div className="upload-container">
-      <div className="header-block">
-        <span className="institution-badge">K.S. INSTITUTE OF TECHNOLOGY</span>
-        <h1 className="main-title">LibreReq</h1>
-        <p className="subtitle">Upload a VTU syllabus PDF to generate the Books Indent</p>
-      </div>
-
+    <div className="upload-container drop-tray-container">
       <div
-        className={`dropzone ${isDragging ? 'dragging' : ''}`}
+        className={`drop-tray dropzone ${isDragging ? 'dragging' : ''}`}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
@@ -79,9 +70,30 @@ export default function UploadView({ onFileSelected, onError }) {
         }}
         aria-label="Upload syllabus PDF"
       >
-        <div className="dropzone-icon" aria-hidden="true">📄</div>
-        <h2 className="dropzone-title">Drag & drop your VTU Syllabus PDF here</h2>
-        <p className="dropzone-meta">Supports official VTU Syllabus PDFs • Maximum file size 20 MB</p>
+        <div className="drop-tray-icon" aria-hidden="true">
+          <svg
+            width="44"
+            height="44"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            <path d="M12 6v6" />
+            <path d="M9 9l3-3 3 3" />
+          </svg>
+        </div>
+
+        <h2 className="drop-tray-heading">
+          Drag &amp; drop your VTU Syllabus PDF here
+        </h2>
+        <p className="drop-tray-meta">
+          VTU syllabus, PDF only. Maximum file size 20 MB.
+        </p>
 
         <button
           type="button"
@@ -98,19 +110,11 @@ export default function UploadView({ onFileSelected, onError }) {
           ref={fileInputRef}
           type="file"
           id="syllabus-file"
+          data-testid="file-input"
           accept=".pdf,application/pdf"
           style={{ display: 'none' }}
           onChange={handleInputChange}
-          data-testid="file-input"
         />
-      </div>
-
-      <div className="info-footer">
-        <span>No login required</span>
-        <span>•</span>
-        <span>Extracts Textbooks & References</span>
-        <span>•</span>
-        <span>Generates official KSIT Excel & PDF</span>
       </div>
     </div>
   );

@@ -23,6 +23,7 @@ export default function App() {
       return null;
     }
   });
+
   const [state, setState] = useState(() => {
     try {
       const saved = sessionStorage.getItem('librereq_last_result');
@@ -31,6 +32,7 @@ export default function App() {
       return STATES.UPLOAD;
     }
   });
+
   const [currentFile, setCurrentFile] = useState(null);
   const [errorInfo, setErrorInfo] = useState(null);
   const abortControllerRef = useRef(null);
@@ -62,7 +64,10 @@ export default function App() {
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-        const errObj = data || { error_code: 'UNKNOWN_ERROR', message: `Server error (${response.status})` };
+        const errObj = data || {
+          error_code: 'UNKNOWN_ERROR',
+          message: `Server error (${response.status})`
+        };
         setErrorInfo(errObj);
         setState(STATES.ERROR);
         return;
@@ -107,37 +112,122 @@ export default function App() {
   };
 
   return (
-    <main className="app-shell">
-      <div className="app-content">
-        {state === STATES.UPLOAD && (
-          <UploadView
-            onFileSelected={handleFileSelected}
-            onError={handleError}
-          />
-        )}
+    <div className="app-shell">
+      {/* Institutional Top Strip */}
+      <header className="catalogue-top-strip">
+        <div className="top-strip-inner">
+          <span>K.S. Institute of Technology</span>
+          <span>Department of CSE</span>
+        </div>
+      </header>
 
-        {state === STATES.PROCESSING && (
-          <ProcessingView fileName={currentFile?.name} />
-        )}
+      {/* Main Asymmetric Layout */}
+      <main className="catalogue-main">
+        <div className="catalogue-grid">
+          {/* Left Column: Brand & Instructions */}
+          <aside className="catalogue-sidebar">
+            <div className="brand-row">
+              <svg
+                className="brand-mark-svg"
+                viewBox="0 0 32 32"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+              >
+                <line
+                  x1="4"
+                  y1="26"
+                  x2="28"
+                  y2="26"
+                  stroke="#14213d"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+                <rect x="6" y="8" width="5" height="18" rx="1" fill="#14213d" />
+                <line
+                  x1="6"
+                  y1="12"
+                  x2="11"
+                  y2="12"
+                  stroke="#d6ad55"
+                  strokeWidth="1.5"
+                />
+                <rect x="13" y="5" width="5" height="21" rx="1" fill="#b5832a" />
+                <line
+                  x1="13"
+                  y1="9"
+                  x2="18"
+                  y2="9"
+                  stroke="#14213d"
+                  strokeWidth="1.5"
+                />
+                <g transform="rotate(12 20 26)">
+                  <rect
+                    x="20"
+                    y="8"
+                    width="5"
+                    height="18"
+                    rx="1"
+                    fill="#2f4b7c"
+                  />
+                  <line
+                    x1="20"
+                    y1="12"
+                    x2="25"
+                    y2="12"
+                    stroke="#d6ad55"
+                    strokeWidth="1.5"
+                  />
+                </g>
+              </svg>
+              <h1 className="brand-title main-title">LibreReq</h1>
+            </div>
 
-        {state === STATES.RESULT && (
-          <ResultView
-            data={resultData}
-            onReset={handleReset}
-          />
-        )}
+            <p className="brand-subtitle subtitle">
+              Upload a VTU syllabus PDF to generate the Books Indent
+            </p>
 
-        {state === STATES.ERROR && (
-          <ErrorView
-            error={errorInfo}
-            onTryAgain={handleReset}
-          />
-        )}
-      </div>
+            <p className="sidebar-instructions">
+              Automated indent generator for the college library and information
+              centre. Submit an approved VTU syllabus PDF to extract course codes,
+              titles, and complete book lists into the KSIT indent format.
+            </p>
 
-      <footer className="app-footer">
-        <p>LibreReq • K.S. Institute of Technology, Bengaluru • Books Indent Automation System</p>
+            <ul className="sidebar-meta-list">
+              <li>Department of Computer Science &amp; Engineering</li>
+              <li>Official KSIT books indent format</li>
+              <li>Generates Excel (.xlsx) and printable PDF</li>
+            </ul>
+          </aside>
+
+          {/* Right Column: Working Area */}
+          <section className="catalogue-workspace" aria-label="Workspace">
+            {state === STATES.UPLOAD && (
+              <UploadView
+                onFileSelected={handleFileSelected}
+                onError={handleError}
+              />
+            )}
+
+            {state === STATES.PROCESSING && (
+              <ProcessingView fileName={currentFile?.name} />
+            )}
+
+            {state === STATES.RESULT && (
+              <ResultView data={resultData} onReset={handleReset} />
+            )}
+
+            {state === STATES.ERROR && (
+              <ErrorView error={errorInfo} onTryAgain={handleReset} />
+            )}
+          </section>
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="catalogue-footer">
+        <p>Mini project BCS586, KSIT CSE, Batch 2027_CSE_34</p>
       </footer>
-    </main>
+    </div>
   );
 }
