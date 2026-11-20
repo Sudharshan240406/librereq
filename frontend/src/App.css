@@ -30,6 +30,14 @@
   font-weight: 600;
 }
 
+.top-strip-desktop {
+  display: inline-block;
+}
+
+.top-strip-mobile {
+  display: none;
+}
+
 /* Asymmetric 2-column layout */
 .catalogue-main {
   flex: 1;
@@ -46,26 +54,10 @@
   align-items: start;
 }
 
-@media (max-width: 860px) {
-  .catalogue-grid {
-    grid-template-columns: 1fr;
-    gap: var(--space-4);
-  }
-}
-
 /* Left sidebar / catalogue index column */
 .catalogue-sidebar {
   border-right: 1px solid var(--line);
   padding-right: var(--space-4);
-}
-
-@media (max-width: 860px) {
-  .catalogue-sidebar {
-    border-right: none;
-    border-bottom: 1px solid var(--line);
-    padding-right: 0;
-    padding-bottom: var(--space-3);
-  }
 }
 
 .brand-row {
@@ -98,32 +90,90 @@
   line-height: 1.4;
 }
 
-.sidebar-instructions {
-  font-size: 0.9375rem;
-  color: #4a5568;
-  line-height: 1.55;
-  margin-bottom: var(--space-3);
-}
+/* Responsive Phone Styles (860px and below) */
+@media (max-width: 860px) {
+  .catalogue-top-strip {
+    padding: 6px 12px;
+  }
 
-.sidebar-meta-list {
-  list-style: none;
-  font-size: 0.875rem;
-  color: #5d6778;
-  border-top: 1px solid var(--line);
-  padding-top: var(--space-2);
-}
+  .top-strip-inner {
+    justify-content: center;
+    font-size: 0.75rem;
+  }
 
-.sidebar-meta-list li {
-  margin-bottom: 6px;
-  position: relative;
-  padding-left: 14px;
-}
+  .top-strip-desktop {
+    display: none;
+  }
 
-.sidebar-meta-list li::before {
-  content: "•";
-  position: absolute;
-  left: 0;
-  color: var(--brass);
+  .top-strip-mobile {
+    display: inline-block;
+  }
+
+  .catalogue-main {
+    padding: 12px 12px;
+  }
+
+  .catalogue-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .catalogue-sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    padding-right: 0;
+    padding-bottom: 8px;
+    margin-bottom: 0;
+  }
+
+  .brand-row {
+    margin-bottom: 2px;
+    gap: 8px;
+  }
+
+  .brand-mark-svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .brand-title {
+    font-size: 1.5rem;
+    line-height: 1.1;
+  }
+
+  .brand-subtitle {
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    margin-bottom: 0;
+    color: #4a5568;
+  }
+
+  .catalogue-card,
+  .drop-tray-container,
+  .result-card,
+  .processing-container,
+  .error-card {
+    padding: 14px;
+  }
+
+  .drop-tray {
+    padding: 24px 12px;
+  }
+
+  .drop-tray-icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 4px;
+  }
+
+  .drop-tray-heading {
+    font-size: 1.0625rem;
+  }
+
+  .drop-tray-meta {
+    font-size: 0.8125rem;
+    margin-bottom: 12px;
+  }
 }
 
 /* Right workspace column */
@@ -226,29 +276,29 @@
 }
 
 .btn-excel {
-  background-color: #1b5e20;
-  color: #ffffff;
-  border-color: #1b5e20;
+  background-color: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
   gap: 8px;
 }
 
 .btn-excel:hover {
-  background-color: #144818;
-  border-color: #144818;
+  background-color: var(--navy-slate);
+  border-color: var(--navy-slate);
   color: #ffffff;
 }
 
 .btn-pdf {
-  background-color: var(--navy-slate);
-  color: #ffffff;
-  border-color: var(--navy-slate);
+  background-color: transparent;
+  color: var(--ink);
+  border: 1px solid var(--ink);
   gap: 8px;
 }
 
 .btn-pdf:hover {
-  background-color: var(--ink);
+  background-color: #ede7d8;
+  color: var(--ink);
   border-color: var(--ink);
-  color: #ffffff;
 }
 
 .badge-tag {

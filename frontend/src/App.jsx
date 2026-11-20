@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import UploadView from './components/UploadView';
 import ProcessingView from './components/ProcessingView';
 import ResultView from './components/ResultView';
@@ -36,6 +36,22 @@ export default function App() {
   const [currentFile, setCurrentFile] = useState(null);
   const [errorInfo, setErrorInfo] = useState(null);
   const abortControllerRef = useRef(null);
+  const workspaceRef = useRef(null);
+
+  useEffect(() => {
+    if (state !== STATES.UPLOAD && workspaceRef.current) {
+      const timer = setTimeout(() => {
+        const heading = workspaceRef.current?.querySelector('h1, h2, [role="heading"]');
+        if (heading) {
+          heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          heading.focus();
+        } else if (workspaceRef.current) {
+          workspaceRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [state]);
 
   const handleFileSelected = async (file) => {
     setCurrentFile(file);
@@ -116,15 +132,16 @@ export default function App() {
       {/* Institutional Top Strip */}
       <header className="catalogue-top-strip">
         <div className="top-strip-inner">
-          <span>K.S. Institute of Technology</span>
-          <span>Department of CSE</span>
+          <span className="top-strip-desktop">K.S. Institute of Technology</span>
+          <span className="top-strip-desktop">Department of CSE</span>
+          <span className="top-strip-mobile">KSIT · Dept. of CSE</span>
         </div>
       </header>
 
       {/* Main Asymmetric Layout */}
       <main className="catalogue-main">
         <div className="catalogue-grid">
-          {/* Left Column: Brand & Instructions */}
+          {/* Left Column: Brand & Subtitle only */}
           <aside className="catalogue-sidebar">
             <div className="brand-row">
               <svg
@@ -186,22 +203,14 @@ export default function App() {
             <p className="brand-subtitle subtitle">
               Upload a VTU syllabus PDF to generate the Books Indent
             </p>
-
-            <p className="sidebar-instructions">
-              Automated indent generator for the college library and information
-              centre. Submit an approved VTU syllabus PDF to extract course codes,
-              titles, and complete book lists into the KSIT indent format.
-            </p>
-
-            <ul className="sidebar-meta-list">
-              <li>Department of Computer Science &amp; Engineering</li>
-              <li>Official KSIT books indent format</li>
-              <li>Generates Excel (.xlsx) and printable PDF</li>
-            </ul>
           </aside>
 
           {/* Right Column: Working Area */}
-          <section className="catalogue-workspace" aria-label="Workspace">
+          <section
+            ref={workspaceRef}
+            className="catalogue-workspace"
+            aria-label="Workspace"
+          >
             {state === STATES.UPLOAD && (
               <UploadView
                 onFileSelected={handleFileSelected}

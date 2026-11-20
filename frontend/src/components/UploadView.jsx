@@ -88,8 +88,8 @@ export default function UploadView({ onFileSelected, onError }) {
           </svg>
         </div>
 
-        <h2 className="drop-tray-heading">
-          Drag &amp; drop your VTU Syllabus PDF here
+        <h2 className="drop-tray-heading" tabIndex={-1}>
+          Drag and drop the syllabus PDF here
         </h2>
         <p className="drop-tray-meta">
           VTU syllabus, PDF only. Maximum file size 20 MB.

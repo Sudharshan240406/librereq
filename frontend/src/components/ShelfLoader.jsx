@@ -149,6 +149,7 @@ export default function ShelfLoader() {
         <h2
           className="shelf-status-text"
           data-testid="processing-status"
+          tabIndex={-1}
           style={{ opacity: fade ? 1 : 0 }}
         >
           {STATUS_STEPS[stepIndex]}

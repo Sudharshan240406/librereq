@@ -42,9 +42,9 @@ export default function ResultView({ data, onReset }) {
   return (
     <div className="result-card result-container" id="result-section">
       <div className="catalogue-card-header">
-        <span className="card-category-label">Library Indent Record</span>
-        <h2 className="card-main-heading main-title">
-          Official KSIT Books Indent generated successfully
+        <span className="card-category-label">Library indent record</span>
+        <h2 className="card-main-heading main-title" tabIndex={-1}>
+          Books Indent is ready
         </h2>
       </div>
 
@@ -57,19 +57,19 @@ export default function ResultView({ data, onReset }) {
           </span>
         </div>
         <div className="summary-item">
-          <span className="summary-label">Courses Extracted</span>
+          <span className="summary-label">Courses extracted</span>
           <span className="summary-value" data-testid="summary-courses">
             {courseCount}
           </span>
         </div>
         <div className="summary-item">
-          <span className="summary-label">Total Books</span>
+          <span className="summary-label">Total books</span>
           <span className="summary-value" data-testid="summary-books">
             {bookCount}
           </span>
         </div>
         <div className="summary-item">
-          <span className="summary-label">PDF Method</span>
+          <span className="summary-label">PDF method</span>
           <span className="summary-value summary-method" data-testid="summary-pdf-method">
             {data?.pdf_method || 'libreoffice'}
           </span>
@@ -189,8 +189,8 @@ export default function ResultView({ data, onReset }) {
           >
             <span>
               {previewOpen
-                ? 'Hide Extracted Books Preview'
-                : 'Show Extracted Books Preview'}
+                ? 'Hide extracted books preview'
+                : 'Show extracted books preview'}
             </span>
             <span className="preview-count">
               ({bookCount} books across {courses.length} courses)
@@ -206,9 +206,9 @@ export default function ResultView({ data, onReset }) {
                 <thead>
                   <tr>
                     <th style={{ width: '40px' }}>#</th>
-                    <th>Book Title</th>
+                    <th>Book title</th>
                     <th>Author(s)</th>
-                    <th>Publisher / Edition / Year</th>
+                    <th>Publisher / edition / year</th>
                     <th style={{ width: '100px' }}>Type</th>
                   </tr>
                 </thead>

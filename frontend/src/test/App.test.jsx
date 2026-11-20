@@ -18,7 +18,7 @@ describe('LibreReq App States and Watermark Integration', () => {
     expect(screen.getByText('LibreReq')).toBeInTheDocument();
     expect(screen.getByText('Upload a VTU syllabus PDF to generate the Books Indent')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /choose pdf/i })).toBeInTheDocument();
-    expect(screen.getByText(/Drag & drop your VTU Syllabus PDF here/i)).toBeInTheDocument();
+    expect(screen.getByText(/Drag and drop the syllabus PDF here/i)).toBeInTheDocument();
     expect(screen.getByText(/Maximum file size 20 MB/i)).toBeInTheDocument();
   });
 
@@ -105,7 +105,7 @@ describe('LibreReq App States and Watermark Integration', () => {
     expect(await screen.findByTestId('processing-status')).toBeInTheDocument();
 
     // Resolves to RESULT state
-    expect(await screen.findByText('Official KSIT Books Indent generated successfully')).toBeInTheDocument();
+    expect(await screen.findByText('Books Indent is ready')).toBeInTheDocument();
     expect(screen.getByTestId('summary-semester')).toHaveTextContent('Sem V');
     expect(screen.getByTestId('summary-courses')).toHaveTextContent('9');
     expect(screen.getByTestId('summary-books')).toHaveTextContent('39');

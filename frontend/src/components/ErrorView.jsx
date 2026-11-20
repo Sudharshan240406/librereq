@@ -6,7 +6,9 @@ export default function ErrorView({ error, onTryAgain }) {
 
   return (
     <div className="error-card error-container" role="alert">
-      <h2 className="error-heading error-card-title">Unable to Process Syllabus</h2>
+      <h2 className="error-heading error-card-title" tabIndex={-1}>
+        We couldn't process this file
+      </h2>
       <p className="error-message" data-testid="error-message">
         {friendlyMessage}
       </p>

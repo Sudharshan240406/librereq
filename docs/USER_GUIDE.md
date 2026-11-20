@@ -10,13 +10,13 @@ The interface is styled as a library catalogue ledger, using self-hosted typogra
 
 ### 1. Upload View (Library Return Slot)
 
-The upload screen features an asymmetric ledger layout with institutional details in the left index column and a drop tray in the main work area.
+The upload screen features an asymmetric ledger layout with the brand block in the left column and a drop tray in the main work area.
 
 ![Upload View (Desktop)](screenshots/upload-1280.png)
 
-- **Drop Tray:** Drag and drop your official VTU syllabus PDF directly into the brass dashed tray, or click **Choose PDF** to open the system file picker.
-- **Accepted Files:** Official VTU syllabus documents in PDF format, up to 20 MB.
-- **Mobile View:** On mobile screens (under 760 px), the layout collapses cleanly into a single column.
+- **Drop Tray:** "Drag and drop the syllabus PDF here" directly into the dashed tray, or click **Choose PDF** to open the system file picker.
+- **Accepted Files:** VTU syllabus, PDF only, up to 20 MB.
+- **Mobile View:** On mobile screens (860 px and below), the brand block collapses into a compact single-line title with a shortened institutional strip ("KSIT · Dept. of CSE"), ensuring the working card and "Choose PDF" button remain visible on the first screen without scrolling.
 
 ![Upload View (Mobile)](screenshots/upload-360.png)
 
@@ -34,24 +34,27 @@ While the server extracts courses, parses bibliographic details, and formats the
   2. *Finding the book lists*
   3. *Sorting titles and authors*
   4. *Setting the page*
+- **State Transition Focus:** When processing begins, the view automatically scrolls the processing card into view and moves keyboard focus to the status heading.
 - **Reduced Motion Support:** Users with `prefers-reduced-motion` enabled see a static shelf illustration and the primary status line without animation.
 
 ![Processing View (Mobile)](screenshots/processing-360.png)
+
+![Processing View (Reduced Motion Mobile)](screenshots/processing-reduced-motion-360.png)
 
 ---
 
 ### 3. Result View (Catalogue Card Summary)
 
-Once processing completes, the catalogue summary card displays the extracted results with a thin red ledger margin line on the left.
+Once processing completes, the catalogue summary card titled "Books Indent is ready" displays the extracted results with a thin red ledger margin line on the left. Keyboard focus automatically shifts to the heading for immediate screen-reader and keyboard navigation.
 
 ![Result View (Desktop)](screenshots/result-1280.png)
 
-- **Summary Counts:** Displays the detected Semester, total Courses Extracted, Total Books, and PDF generation method.
+- **Summary Counts:** Displays the detected Semester, total Courses Extracted, Total Books, and PDF generation method in sentence case.
 - **Verification Warnings:** When course codes are normalized according to scheme rules (such as `BAI515A` mapped to `BCS515A`), a brass-bordered notice box lists each item for departmental review.
-- **Download Excel (.xlsx):** Downloads the completed indent spreadsheet matching the official KSIT layout, pre-filled with courses, textbooks, reference works, publisher details, editions, and purchase quantity calculations.
-- **Download PDF:** Downloads the printable formatted indent document complete with official header rows, column alignments, page numbers, and faculty signature blocks.
+- **Download Excel (.xlsx):** Navy filled button (`#14213d`) that downloads the completed indent spreadsheet matching the official KSIT layout, pre-filled with courses, textbooks, reference works, publisher details, editions, and purchase quantity calculations.
+- **Download PDF:** Navy outline button (`#14213d`) that downloads the printable formatted indent document complete with official header rows, column alignments, page numbers, and faculty signature blocks.
 - **Watermark Switch:** Located beside the PDF download button. The switch is **On** by default, applying a diagonal "K.S. INSTITUTE OF TECHNOLOGY" watermark behind the table text. Toggle to **Off** for an unwatermarked copy. Your preference is saved across browser sessions.
-- **Preview Table:** Click **Show Extracted Books Preview** to review all extracted books grouped under each course header before downloading.
+- **Preview Table:** Click **Show extracted books preview** to review all extracted books grouped under each course header before downloading, and **Hide extracted books preview** to collapse it.
 - **Process Another Syllabus:** Click to reset the workspace and process another syllabus document.
 
 ![Result View (Mobile)](screenshots/result-360.png)
@@ -60,7 +63,7 @@ Once processing completes, the catalogue summary card displays the extracted res
 
 ### 4. Error View
 
-If a file cannot be processed, LibreReq presents a quiet notification card with a brick-red accent border and direct, plain-language guidance explaining what occurred.
+If a file cannot be processed, LibreReq presents a quiet notification card titled "We couldn't process this file" with a brick-red accent border and direct, plain-language guidance in sentence case explaining what occurred. The card is scrolled into view and keyboard focus is automatically placed on the heading.
 
 ![Error View (Desktop)](screenshots/error-1280.png)
 
