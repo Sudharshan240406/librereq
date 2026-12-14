@@ -1,30 +1,30 @@
 # LibreReq — User Guide
 
-LibreReq generates the official K.S. Institute of Technology (KSIT) Library Book Indent spreadsheet and printable document from an approved Visvesvaraya Technological University (VTU) syllabus PDF.
+LibreReq generates the official K.S. Institute of Technology (KSIT) Library Book Indent spreadsheet and printable PDF from an approved Visvesvaraya Technological University (VTU) syllabus PDF.
 
-The interface is styled as a library catalogue ledger, using self-hosted typography (Source Serif 4 and Source Sans 3), a college library palette, and quiet, human-readable notices.
+The interface pairs a KSIT navy brand panel (logo badge, three-step guide, and decorative bookshelf) with a calm paper-coloured working area, using self-hosted typography (Source Serif 4 and Source Sans 3) and zero external network requests.
 
 ---
 
 ## Overview of the Four States
 
-### 1. Upload View (Library Return Slot)
+### 1. Upload View
 
-The upload screen features an asymmetric ledger layout with the brand block in the left column and a drop tray in the main work area.
+On desktop screens (960 px and wider), the navy brand panel sits on the left and the working card is vertically centred on the right. On phones and tablets (below 960 px), the brand panel collapses into a compact header with three step chips ("Upload", "We read it", "Download") so the upload card starts on the first screen.
 
 ![Upload View (Desktop)](screenshots/upload-1280.png)
 
-- **Drop Tray:** "Drag and drop the syllabus PDF here" directly into the dashed tray, or click **Choose PDF** to open the system file picker.
-- **Accepted Files:** VTU syllabus, PDF only, up to 20 MB.
-- **Mobile View:** On mobile screens (860 px and below), the brand block collapses into a compact single-line title with a shortened institutional strip ("KSIT · Dept. of CSE"), ensuring the working card and "Choose PDF" button remain visible on the first screen without scrolling.
+- **Drop Area:** "Drop the syllabus PDF here" inside the dashed brass border, "or pick the file from your computer" using **Choose PDF**.
+- **Accepted Files:** `PDF only`, `Up to 20 MB`, `VTU syllabus`. Wrong file types, empty files, or oversized files show a plain-language message directly under the drop area.
+- **Drag-Over Feedback:** Dragging a file over the drop area highlights it with a solid brass border and warm cream tint.
 
 ![Upload View (Mobile)](screenshots/upload-360.png)
 
 ---
 
-### 2. Processing View (Shelf Loader)
+### 2. Processing View
 
-While the server extracts courses, parses bibliographic details, and formats the indent, LibreReq displays an animated shelf loader depicting five textbooks settling onto a library shelf.
+While the server extracts courses, parses bibliographic details, and builds the indent, the card displays **"Reading {file name}"** above the animated shelf loader depicting five textbooks settling onto a library shelf.
 
 ![Processing View (Desktop)](screenshots/processing-1280.png)
 
@@ -34,7 +34,6 @@ While the server extracts courses, parses bibliographic details, and formats the
   2. *Finding the book lists*
   3. *Sorting titles and authors*
   4. *Setting the page*
-- **State Transition Focus:** When processing begins, the view automatically scrolls the processing card into view and moves keyboard focus to the status heading.
 - **Reduced Motion Support:** Users with `prefers-reduced-motion` enabled see a static shelf illustration and the primary status line without animation.
 
 ![Processing View (Mobile)](screenshots/processing-360.png)
@@ -43,19 +42,18 @@ While the server extracts courses, parses bibliographic details, and formats the
 
 ---
 
-### 3. Result View (Catalogue Card Summary)
+### 3. Result View
 
-Once processing completes, the catalogue summary card titled "Books Indent is ready" displays the extracted results with a thin red ledger margin line on the left. Keyboard focus automatically shifts to the heading for immediate screen-reader and keyboard navigation.
+Once processing completes, the card displays a sage check badge and **"Books Indent is ready"** above three stat tiles (**Semester**, **Courses**, **Books**). If the PDF falls back to the simple ReportLab layout, a small note appears below the tiles.
 
 ![Result View (Desktop)](screenshots/result-1280.png)
 
-- **Summary Counts:** Displays the detected Semester, total Courses Extracted, Total Books, and PDF generation method in sentence case.
-- **Verification Warnings:** When course codes are normalized according to scheme rules (such as `BAI515A` mapped to `BCS515A`), a brass-bordered notice box lists each item for departmental review.
-- **Download Excel (.xlsx):** Navy filled button (`#14213d`) that downloads the completed indent spreadsheet matching the official KSIT layout, pre-filled with courses, textbooks, reference works, publisher details, editions, and purchase quantity calculations.
-- **Download PDF:** Navy outline button (`#14213d`) that downloads the printable formatted indent document complete with official header rows, column alignments, page numbers, and faculty signature blocks.
-- **Watermark Switch:** Located beside the PDF download button. The switch is **On** by default, applying a diagonal "K.S. INSTITUTE OF TECHNOLOGY" watermark behind the table text. Toggle to **Off** for an unwatermarked copy. Your preference is saved across browser sessions.
-- **Preview Table:** Click **Show extracted books preview** to review all extracted books grouped under each course header before downloading, and **Hide extracted books preview** to collapse it.
-- **Process Another Syllabus:** Click to reset the workspace and process another syllabus document.
+- **Download Excel (.xlsx):** Navy filled button that downloads the completed indent spreadsheet matching the official KSIT layout.
+- **Download PDF:** Navy outline button that downloads the printable formatted indent document with official header rows, column alignments, page numbers, and signature blocks.
+- **Watermark Switch:** Sits in a cream bar below the download buttons, labelled **"KSIT watermark on the PDF"** with an **On / Off** badge. It is **On** by default and remembers your choice in the browser.
+- **Warnings Box:** When entries need review (such as a normalized course code), a brass-bordered box titled **"Please check these entries"** lists them.
+- **Preview Table:** Click **Show extracted books preview** to expand the grouped course and book list (rendered as stacked book rows on phones).
+- **Process another syllabus:** Resets the workspace for the next syllabus PDF.
 
 ![Result View (Mobile)](screenshots/result-360.png)
 
@@ -63,18 +61,18 @@ Once processing completes, the catalogue summary card titled "Books Indent is re
 
 ### 4. Error View
 
-If a file cannot be processed, LibreReq presents a quiet notification card titled "We couldn't process this file" with a brick-red accent border and direct, plain-language guidance in sentence case explaining what occurred. The card is scrolled into view and keyboard focus is automatically placed on the heading.
+If the server cannot process a PDF, LibreReq displays a card with a brick-red left border, the uploaded file name chip, the heading **"We couldn't process this file"**, and a plain-language explanation.
 
 ![Error View (Desktop)](screenshots/error-1280.png)
 
-Common notifications and corrective actions:
-- **Invalid File Type:** Upload an official VTU syllabus file ending in `.pdf`.
-- **Empty File:** The selected file contained 0 bytes. Select a valid syllabus document.
+Common error cases:
+- **Invalid File Type:** Select an official VTU syllabus file ending in `.pdf`.
+- **Empty File:** The selected file contained 0 bytes.
 - **File Too Large:** The file exceeded 20 MB.
-- **Scanned PDF:** The PDF contains images without extractable digital text. Upload an official digital VTU syllabus PDF.
+- **Scanned PDF:** The PDF contains images without extractable digital text.
 - **No Courses Found:** The document did not contain VTU course headers (title, semester, course code).
 
-Click **Try again** to return to the upload tray and select another file.
+Click **Try again** to return to the upload card.
 
 ![Error View (Mobile)](screenshots/error-360.png)
 
@@ -82,6 +80,5 @@ Click **Try again** to return to the upload tray and select another file.
 
 ## Technical Details
 
-- **Single Service:** FastAPI delivers the pre-built React frontend at `/` alongside the API endpoints at `/api/process`, `/api/download/{id}/xlsx`, and `/api/download/{id}/pdf`.
-- **Self-Hosted Assets:** All fonts (`@fontsource/source-serif-4` and `@fontsource/source-sans-3`) and SVG brand marks are bundled locally; no external network requests or CDNs are utilized.
-- **Batch Details:** Mini project BCS586, KSIT CSE, Batch 2027_CSE_34.
+- **Single Service:** FastAPI serves the pre-built React frontend at `/` alongside `/api/process`, `/api/download/{id}/xlsx`, and `/api/download/{id}/pdf`.
+- **Self-Hosted Assets:** All fonts (`@fontsource/source-serif-4` and `@fontsource/source-sans-3`) and inline SVG graphics are bundled locally; no external network requests or CDNs are used.
