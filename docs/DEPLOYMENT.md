@@ -78,6 +78,14 @@ LibreReq uses a multi-stage `Dockerfile`:
 docker build -t librereq:latest .
 ```
 
+> **Font Requirements for Linux Containers:** Excel column widths are calculated from the workbook's default `Calibri 11` metrics. The `Dockerfile` installs `fonts-crosextra-carlito` (Calibri-compatible metrics), `fonts-crosextra-caladea`, `fonts-liberation`, and `fonts-dejavu-core`, runs `fc-cache -f`, and verifies `fc-match Calibri` resolves to Carlito during build. Without Carlito, LibreOffice substitutes wider fonts and can split the rightmost columns onto extra pages.
+>
+> To verify fonts inside a running container:
+> ```bash
+> docker exec librereq-app fc-match Calibri
+> # Expected: Carlito-Regular.ttf: "Carlito" "Regular"
+> ```
+
 ### Run the Docker Container
 ```bash
 docker run -d \
@@ -144,6 +152,11 @@ curl http://localhost:8000/health
 
 - If `"libreoffice": true`, LibreOffice is detected and will be used for pixel-perfect PDF rendering.
 - If `"libreoffice": false`, ReportLab fallback will be used automatically.
+
+### PDF Layout Verification (`pdf_layout`)
+`POST /api/process` returns both `"pdf_method"` (`"libreoffice"` or `"reportlab"`) and `"pdf_layout"` (`"normal"` or `"fit_width"`):
+- `"normal"`: All 11 columns fit across one A4 landscape page width (`841.9 x 595.3` pt) at `90%` scale.
+- `"fit_width"`: Safety-net fallback triggered if page 1 is missing `"Sl"` or `"Principal"`; converts a temporary workbook copy with `fitToPage=True`, `fitToWidth=1`, `fitToHeight=0` so rightmost columns never clip.
 
 ---
 
