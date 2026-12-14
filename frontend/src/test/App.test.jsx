@@ -1,6 +1,6 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
 import ResultView from '../components/ResultView';
@@ -9,7 +9,12 @@ import { ERROR_MESSAGES } from '../utils/errorMapper';
 describe('LibreReq App States and Watermark Integration', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('State 1 (UPLOAD): renders title, subtitle, choose button, and drag-and-drop zone', () => {
@@ -79,17 +84,24 @@ describe('LibreReq App States and Watermark Integration', () => {
       ]
     };
 
-    global.fetch = vi.fn().mockImplementation(() =>
-      new Promise((resolve) => {
+    global.fetch = vi.fn().mockImplementation((url) => {
+      if (String(url).includes('/health')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'ok' })
+        });
+      }
+      return new Promise((resolve) => {
         setTimeout(() => {
           resolve({
             ok: true,
             status: 200,
             json: async () => mockResponse
           });
-        }, 50);
-      })
-    );
+        }, 150);
+      });
+    });
 
     render(<App />);
 
@@ -183,5 +195,39 @@ describe('LibreReq App States and Watermark Integration', () => {
     expect(statusText).toHaveTextContent('On');
     expect(pdfBtn).toHaveAttribute('href', '/api/download/abc/pdf?watermark=true');
     expect(localStorage.getItem('librereq_pdf_watermark')).toBe('true');
+  });
+
+  it('Cold start notice: appears after 5s while /health is pending and disappears on response without blocking upload', async () => {
+    vi.useFakeTimers();
+
+    let resolveHealth;
+    global.fetch = vi.fn().mockImplementation((url) => {
+      if (String(url).includes('/health')) {
+        return new Promise((resolve) => {
+          resolveHealth = resolve;
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+
+    render(<App />);
+
+    expect(screen.queryByTestId('cold-start-notice')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /choose pdf/i })).toBeEnabled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+
+    expect(screen.getByTestId('cold-start-notice')).toHaveTextContent(
+      'The server is waking up. The first upload can take up to a minute.'
+    );
+    expect(screen.getByRole('button', { name: /choose pdf/i })).toBeEnabled();
+
+    await act(async () => {
+      resolveHealth({ ok: true, status: 200, json: async () => ({ status: 'ok' }) });
+    });
+
+    expect(screen.queryByTestId('cold-start-notice')).not.toBeInTheDocument();
   });
 });
