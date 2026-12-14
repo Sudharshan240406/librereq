@@ -24,12 +24,19 @@ ENV PORT=8000
 ENV FRONTEND_DIST=/app/frontend/dist
 ENV STORAGE_DIR=/app/backend/storage
 
-# Install LibreOffice Calc, fonts, and clean up apt cache in a single layer
+# Install LibreOffice Calc, Calibri-compatible fonts (Carlito/Caladea), and clean up apt cache
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libreoffice-calc \
+    fontconfig \
+    fonts-crosextra-carlito \
+    fonts-crosextra-caladea \
     fonts-liberation \
     fonts-dejavu-core \
+    && fc-cache -f \
     && rm -rf /var/lib/apt/lists/*
+
+# Verify Calibri maps to Carlito so Excel column widths match Windows LibreOffice/Excel
+RUN fc-match Calibri && fc-match Calibri | grep -qi "carlito"
 
 WORKDIR /app
 
