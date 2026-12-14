@@ -1,30 +1,33 @@
 import React, { useState, useRef } from 'react';
+import { mapErrorToMessage } from '../utils/errorMapper';
 
 const MAX_SIZE_BYTES = 20 * 1024 * 1024; // 20 MB
 
-export default function UploadView({ onFileSelected, onError }) {
+export default function UploadView({ onFileSelected }) {
   const [isDragging, setIsDragging] = useState(false);
+  const [inlineError, setInlineError] = useState(null);
   const fileInputRef = useRef(null);
 
   const validateAndProceed = (file) => {
     if (!file) return;
 
     if (file.size === 0) {
-      onError('EMPTY_FILE');
+      setInlineError(mapErrorToMessage('EMPTY_FILE'));
       return;
     }
 
     if (file.size > MAX_SIZE_BYTES) {
-      onError('FILE_TOO_LARGE');
+      setInlineError(mapErrorToMessage('FILE_TOO_LARGE'));
       return;
     }
 
     const name = file.name || '';
     if (!name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
-      onError('INVALID_FILE_TYPE');
+      setInlineError(mapErrorToMessage('INVALID_FILE_TYPE'));
       return;
     }
 
+    setInlineError(null);
     onFileSelected(file);
   };
 
@@ -50,72 +53,107 @@ export default function UploadView({ onFileSelected, onError }) {
     if (e.target.files && e.target.files.length > 0) {
       validateAndProceed(e.target.files[0]);
     }
+    e.target.value = '';
   };
 
   return (
-    <div className="upload-container drop-tray-container">
-      <div
-        className={`drop-tray dropzone ${isDragging ? 'dragging' : ''}`}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onClick={() => fileInputRef.current?.click()}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            fileInputRef.current?.click();
-          }
-        }}
-        aria-label="Upload syllabus PDF"
-      >
-        <div className="drop-tray-icon" aria-hidden="true">
-          <svg
-            width="44"
-            height="44"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+    <div className="upload-wrapper state-enter">
+      <div className="work-card upload-card">
+        <div
+          className={`drop-tray dropzone ${isDragging ? 'dragging' : ''}`}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          onClick={() => fileInputRef.current?.click()}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
+          aria-label="Upload syllabus PDF"
+        >
+          <div className="upload-icon-circle" aria-hidden="true">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </div>
+
+          <h2 className="drop-tray-heading" tabIndex={-1}>
+            Drop the syllabus PDF here
+          </h2>
+          <p className="drop-tray-sub">
+            or pick the file from your computer
+          </p>
+
+          <div className="upload-chips" aria-label="Accepted file requirements">
+            <span className="upload-chip">PDF only</span>
+            <span className="upload-chip">Up to 20 MB</span>
+            <span className="upload-chip">VTU syllabus</span>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-primary choose-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              fileInputRef.current?.click();
+            }}
           >
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-            <path d="M12 6v6" />
-            <path d="M9 9l3-3 3 3" />
-          </svg>
+            Choose PDF
+          </button>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            id="syllabus-file"
+            data-testid="file-input"
+            accept=".pdf,application/pdf"
+            style={{ display: 'none' }}
+            onChange={handleInputChange}
+          />
         </div>
 
-        <h2 className="drop-tray-heading" tabIndex={-1}>
-          Drag and drop the syllabus PDF here
-        </h2>
-        <p className="drop-tray-meta">
-          VTU syllabus, PDF only. Maximum file size 20 MB.
-        </p>
-
-        <button
-          type="button"
-          className="btn btn-primary choose-btn"
-          onClick={(e) => {
-            e.stopPropagation();
-            fileInputRef.current?.click();
-          }}
-        >
-          Choose PDF
-        </button>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          id="syllabus-file"
-          data-testid="file-input"
-          accept=".pdf,application/pdf"
-          style={{ display: 'none' }}
-          onChange={handleInputChange}
-        />
+        {inlineError && (
+          <p
+            className="upload-inline-error"
+            role="alert"
+            data-testid="error-message"
+          >
+            {inlineError}
+          </p>
+        )}
       </div>
+
+      <p className="upload-reassurance">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+        <span>You get the Excel and the PDF in the KSIT format.</span>
+      </p>
     </div>
   );
 }

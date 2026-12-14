@@ -3,7 +3,6 @@ import React, { useState, useEffect } from 'react';
 const STORAGE_KEY = 'librereq_pdf_watermark';
 
 export default function ResultView({ data, onReset }) {
-  // Read initial watermark preference from localStorage, or fall back to API default (true)
   const [watermarkOn, setWatermarkOn] = useState(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved !== null) {
@@ -14,7 +13,6 @@ export default function ResultView({ data, onReset }) {
 
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  // Sync state to localStorage whenever toggled
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, watermarkOn ? 'true' : 'false');
   }, [watermarkOn]);
@@ -38,57 +36,59 @@ export default function ResultView({ data, onReset }) {
   const courses = data?.courses || [];
   const courseCount = data?.course_count || courses.length || 0;
   const bookCount = data?.book_count || 0;
+  const isSimplePdf = data?.pdf_method === 'reportlab';
 
   return (
-    <div className="result-card result-container" id="result-section">
-      <div className="catalogue-card-header">
-        <span className="card-category-label">Library indent record</span>
-        <h2 className="card-main-heading main-title" tabIndex={-1}>
+    <div className="work-card result-card result-container state-enter" id="result-section">
+      <div className="result-heading-row">
+        <span className="sage-check-circle" aria-hidden="true">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+        </span>
+        <h2 className="result-main-heading main-title" tabIndex={-1}>
           Books Indent is ready
         </h2>
       </div>
 
-      {/* Summary Grid */}
+      {/* Three Stat Tiles */}
       <div className="summary-grid">
-        <div className="summary-item">
+        <div className="summary-tile">
           <span className="summary-label">Semester</span>
           <span className="summary-value" data-testid="summary-semester">
             {data?.semester ? `Sem ${data.semester}` : 'V'}
           </span>
         </div>
-        <div className="summary-item">
-          <span className="summary-label">Courses extracted</span>
+        <div className="summary-tile">
+          <span className="summary-label">Courses</span>
           <span className="summary-value" data-testid="summary-courses">
             {courseCount}
           </span>
         </div>
-        <div className="summary-item">
-          <span className="summary-label">Total books</span>
+        <div className="summary-tile">
+          <span className="summary-label">Books</span>
           <span className="summary-value" data-testid="summary-books">
             {bookCount}
           </span>
         </div>
-        <div className="summary-item">
-          <span className="summary-label">PDF method</span>
-          <span className="summary-value summary-method" data-testid="summary-pdf-method">
-            {data?.pdf_method || 'libreoffice'}
-          </span>
-        </div>
       </div>
 
-      {/* Warnings Box in Brass Tone */}
-      {warnings.length > 0 && (
-        <div className="warnings-box" role="alert">
-          <h3 className="warnings-heading">Please check these entries</h3>
-          <ul className="warnings-list">
-            {warnings.map((warn, idx) => (
-              <li key={idx}>{warn}</li>
-            ))}
-          </ul>
-        </div>
+      {isSimplePdf && (
+        <p className="pdf-fallback-note" data-testid="pdf-fallback-note">
+          This PDF uses the simple layout, so it may differ a little from the Excel.
+        </p>
       )}
 
-      {/* Download Action Section */}
+      {/* Download Buttons */}
       <div className="actions-section">
         <div className="actions-row">
           <a
@@ -141,41 +141,51 @@ export default function ResultView({ data, onReset }) {
             </svg>
             Download PDF
           </a>
+        </div>
 
-          {/* Watermark Switch */}
-          <div className="watermark-switch-container">
-            <span id="watermark-label" className="watermark-label">
-              KSIT watermark on PDF
-            </span>
+        {/* Watermark Row */}
+        <div className="watermark-row">
+          <button
+            type="button"
+            role="switch"
+            id="watermark-toggle"
+            aria-labelledby="watermark-label"
+            aria-checked={watermarkOn}
+            tabIndex={0}
+            className={`switch-control ${watermarkOn ? 'switch-on' : 'switch-off'}`}
+            onClick={toggleWatermark}
+            onKeyDown={handleSwitchKeydown}
+            data-testid="watermark-switch"
+          >
+            <span className="switch-thumb" />
+          </button>
 
-            <div className="switch-wrapper">
-              <button
-                type="button"
-                role="switch"
-                id="watermark-toggle"
-                aria-labelledby="watermark-label"
-                aria-checked={watermarkOn}
-                tabIndex={0}
-                className={`switch-control ${watermarkOn ? 'switch-on' : 'switch-off'}`}
-                onClick={toggleWatermark}
-                onKeyDown={handleSwitchKeydown}
-                data-testid="watermark-switch"
-              >
-                <span className="switch-thumb" />
-              </button>
+          <span id="watermark-label" className="watermark-label">
+            KSIT watermark on the PDF
+          </span>
 
-              <span
-                id="watermark-status-text"
-                className={`switch-status-badge ${watermarkOn ? 'status-on' : 'status-off'}`}
-                aria-live="polite"
-                data-testid="watermark-status-text"
-              >
-                {watermarkOn ? 'On' : 'Off'}
-              </span>
-            </div>
-          </div>
+          <span
+            id="watermark-status-text"
+            className={`switch-status-badge ${watermarkOn ? 'status-on' : 'status-off'}`}
+            aria-live="polite"
+            data-testid="watermark-status-text"
+          >
+            {watermarkOn ? 'On' : 'Off'}
+          </span>
         </div>
       </div>
+
+      {/* Warnings Box */}
+      {warnings.length > 0 && (
+        <div className="warnings-box" role="alert">
+          <h3 className="warnings-heading">Please check these entries</h3>
+          <ul className="warnings-list">
+            {warnings.map((warn, idx) => (
+              <li key={idx}>{warn}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Collapsible Preview Table */}
       {courses.length > 0 && (
@@ -187,13 +197,29 @@ export default function ResultView({ data, onReset }) {
             aria-expanded={previewOpen}
             data-testid="preview-toggle-btn"
           >
-            <span>
-              {previewOpen
-                ? 'Hide extracted books preview'
-                : 'Show extracted books preview'}
+            <span className="preview-toggle-left">
+              <svg
+                className={`preview-chevron ${previewOpen ? 'chevron-open' : ''}`}
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+              <span>
+                {previewOpen
+                  ? 'Hide extracted books preview'
+                  : 'Show extracted books preview'}
+              </span>
             </span>
             <span className="preview-count">
-              ({bookCount} books across {courses.length} courses)
+              {bookCount} books across {courses.length} courses
             </span>
           </button>
 
@@ -205,11 +231,11 @@ export default function ResultView({ data, onReset }) {
               <table className="preview-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '40px' }}>#</th>
+                    <th style={{ width: '36px' }}>#</th>
                     <th>Book title</th>
                     <th>Author(s)</th>
                     <th>Publisher / edition / year</th>
-                    <th style={{ width: '100px' }}>Type</th>
+                    <th style={{ width: '96px' }}>Type</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -220,23 +246,22 @@ export default function ResultView({ data, onReset }) {
                           <span className="course-code-badge">
                             {course.course_code}
                           </span>
-                          <strong>{course.course_title}</strong>
-                          <span style={{ marginLeft: '12px', fontWeight: 'normal', color: '#666' }}>
-                            (Semester {course.semester})
+                          <span className="course-title-text">
+                            {course.course_title}
                           </span>
                         </td>
                       </tr>
                       {(course.books || []).map((b, bIdx) => (
-                        <tr key={`${cIdx}-${bIdx}`}>
-                          <td>{bIdx + 1}</td>
+                        <tr key={`${cIdx}-${bIdx}`} className="book-data-row">
+                          <td className="col-num">{bIdx + 1}</td>
                           <td className="book-title-cell">{b.title}</td>
-                          <td>{b.authors || '—'}</td>
-                          <td>
+                          <td className="book-authors-cell">{b.authors || '—'}</td>
+                          <td className="book-pub-cell">
                             {[b.publisher, b.edition, b.year]
                               .filter(Boolean)
                               .join(', ') || '—'}
                           </td>
-                          <td>
+                          <td className="book-type-cell">
                             <span
                               className={`type-pill ${
                                 b.type === 'text' ? 'pill-text' : 'pill-ref'
@@ -260,7 +285,7 @@ export default function ResultView({ data, onReset }) {
       <div className="reset-row">
         <button
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-outline-quiet"
           onClick={onReset}
           data-testid="reset-btn"
         >
