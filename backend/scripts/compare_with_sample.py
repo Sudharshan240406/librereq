@@ -50,7 +50,11 @@ def main(sample_path, gen_path):
     # 3. page setup
     pa, pb = a.page_setup, b.page_setup
     if pa.orientation != pb.orientation: diffs.append(f"orientation: sample={pa.orientation} generated={pb.orientation}")
-    if pa.paperSize != pb.paperSize: diffs.append(f"paper size: sample={pa.paperSize} generated={pb.paperSize}")
+    if pa.paperSize != pb.paperSize:
+        if pa.paperSize is None and pb.paperSize == 9:
+            print("ACCEPTED DIFFERENCE: paper size sample=None generated=9 (A4; official form has no paper size set, required for Linux LibreOffice A4 PDF export)")
+        else:
+            diffs.append(f"paper size: sample={pa.paperSize} generated={pb.paperSize}")
     for k in ("left", "right", "top", "bottom"):
         x, y = getattr(a.page_margins, k), getattr(b.page_margins, k)
         if abs(x - y) > 0.02: diffs.append(f"margin {k}: sample={x} generated={y}")

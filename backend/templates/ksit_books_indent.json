@@ -3,7 +3,7 @@
   "description": "KSIT Official Books Indent Template",
   "page_setup": {
     "orientation": "landscape",
-    "paper_size": null,
+    "paper_size": 9,
     "scale": 90,
     "margins": {
       "left": 0.29,
