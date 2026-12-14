@@ -47,10 +47,30 @@ def is_libreoffice_available() -> bool:
     return find_libreoffice_executable() is not None
 
 
-def _prepare_xlsx_for_pdf(xlsx_path: Path, target_xlsx_path: Path) -> None:
+def pdf_has_all_columns(pdf_path: Path) -> bool:
     """
-    Configures A4 Landscape and fit-to-1-page-wide scaling on a temporary copy
-    of the Excel workbook so LibreOffice never clips rightmost columns.
+    Verifies with PyMuPDF that page 1 contains both 'Sl' (leftmost column)
+    and 'Principal' (rightmost column), confirming all 11 columns fit on one page width.
+    """
+    try:
+        import fitz
+        doc = fitz.open(str(pdf_path))
+        if len(doc) == 0:
+            doc.close()
+            return False
+        page1_text = doc[0].get_text()
+        doc.close()
+        return ("Sl" in page1_text) and ("Principal" in page1_text)
+    except Exception as exc:
+        logger.warning("Could not inspect PDF %s for column completeness: %s", pdf_path, exc)
+        return False
+
+
+def _make_fit_width_copy(xlsx_path: Path, target_xlsx_path: Path) -> None:
+    """
+    Creates a temporary copy of the Excel workbook with fit-to-1-page-wide scaling
+    (fitToPage=True, fitToWidth=1, fitToHeight=0, scale unset) so LibreOffice fits
+    all 11 columns across one A4 landscape page width regardless of installed fonts.
     """
     import openpyxl
 
@@ -61,21 +81,24 @@ def _prepare_xlsx_for_pdf(xlsx_path: Path, target_xlsx_path: Path) -> None:
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
-    ws.page_margins.left = 0.3
-    ws.page_margins.right = 0.3
-    ws.page_margins.top = 0.4
-    ws.page_margins.bottom = 0.4
+    ws.page_setup.scale = None
     wb.save(str(target_xlsx_path))
     wb.close()
 
 
-def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path, timeout_seconds: int = 60) -> bool:
+def convert_xlsx_with_libreoffice(
+    xlsx_path: Path,
+    output_pdf_path: Path,
+    timeout_seconds: int = 60,
+    fit_width: bool = False,
+) -> bool:
     """
     Attempts to convert an Excel workbook to PDF using headless LibreOffice.
     Hardened with:
     - Unique -env:UserInstallation temporary directory per conversion.
     - 60 s subprocess timeout.
     - Concurrency lock (allow only ONE conversion at a time).
+    - Optional fit_width=True mode using a temporary workbook copy.
     Returns True if conversion succeeds, False otherwise.
     """
     soffice = find_libreoffice_executable()
@@ -85,10 +108,14 @@ def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path, timeou
 
     out_dir = str(output_pdf_path.parent.resolve())
     temp_profile_dir = Path(tempfile.mkdtemp(prefix="lo_profile_"))
-    pdf_ready_xlsx = temp_profile_dir / f"{xlsx_path.stem}_pdf_ready.xlsx"
+    input_xlsx = xlsx_path
+    if fit_width:
+        input_xlsx = temp_profile_dir / f"{xlsx_path.stem}_fit_width.xlsx"
 
     try:
-        _prepare_xlsx_for_pdf(xlsx_path, pdf_ready_xlsx)
+        if fit_width:
+            _make_fit_width_copy(xlsx_path, input_xlsx)
+
         user_url = temp_profile_dir.resolve().as_uri()
         cmd = [
             soffice,
@@ -98,7 +125,7 @@ def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path, timeou
             "pdf:calc_pdf_Export",
             "--outdir",
             out_dir,
-            str(pdf_ready_xlsx.resolve())
+            str(input_xlsx.resolve())
         ]
 
         with _libreoffice_lock:
@@ -111,7 +138,7 @@ def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path, timeou
             )
 
         if res.returncode == 0:
-            expected_converted_name = pdf_ready_xlsx.stem + ".pdf"
+            expected_converted_name = input_xlsx.stem + ".pdf"
             converted_file = output_pdf_path.parent / expected_converted_name
             if converted_file.exists() and converted_file.stat().st_size > 0:
                 if converted_file.resolve() != output_pdf_path.resolve():
@@ -438,19 +465,21 @@ def generate_pdf_with_reportlab(
     return output_pdf_path
 
 
-def generate_pdf(
+def generate_pdf_with_layout(
     xlsx_path: Path,
     template: IndentTemplate,
     rows: List[Dict[str, Any]],
     output_pdf_path: Path,
     department_name: Optional[str] = None
-) -> Tuple[Path, str]:
+) -> Tuple[Path, str, str]:
     """
     Primary: converts .xlsx with LibreOffice headless.
+    Safety net: checks page 1 with PyMuPDF for both 'Sl' and 'Principal'. If missing,
+    retries using a temporary fit-to-width copy (fitToPage=True, fitToWidth=1, fitToHeight=0).
     Fallback: draws PDF using ReportLab from template and row data.
     Ensures the signature row shares the last page with at least 2 data rows
     by inserting manual page breaks if necessary (up to 5 attempts).
-    Returns (pdf_path, pdf_method) where pdf_method is 'libreoffice' or 'reportlab'.
+    Returns (pdf_path, pdf_method, pdf_layout) where pdf_layout is 'normal' or 'fit_width'.
     """
     from app.services.excel_generator import generate_books_indent_xlsx
 
@@ -458,17 +487,31 @@ def generate_pdf(
     soffice = find_libreoffice_executable()
     if soffice:
         try:
-            if convert_xlsx_with_libreoffice(xlsx_path, output_pdf_path):
+            pdf_layout = "normal"
+            converted = convert_xlsx_with_libreoffice(xlsx_path, output_pdf_path, fit_width=False)
+            if converted and not pdf_has_all_columns(output_pdf_path):
+                logger.warning(
+                    "Normal LibreOffice PDF %s missing 'Sl' or 'Principal' on page 1; retrying with fit_width safety net",
+                    output_pdf_path.name
+                )
+                pdf_layout = "fit_width"
+                converted = convert_xlsx_with_libreoffice(xlsx_path, output_pdf_path, fit_width=True)
+                if converted and not pdf_has_all_columns(output_pdf_path):
+                    logger.warning("fit_width LibreOffice PDF also failed column completeness check; falling back to ReportLab")
+                    converted = False
+
+            if converted:
+                use_fit_width = (pdf_layout == "fit_width")
                 data_count = count_data_rows_on_last_pdf_page(output_pdf_path, rows)
-                logger.info("Initial LibreOffice PDF produced with %d data rows on last page", data_count)
+                logger.info("Initial LibreOffice PDF (%s) produced with %d data rows on last page", pdf_layout, data_count)
 
                 k = 2
                 attempts = 1
                 max_attempts = 5
                 while data_count < 2 and attempts < max_attempts and k <= len(rows):
                     logger.info(
-                        "Last page has %d data rows (< 2). Attempt %d: inserting page break before last %d data rows",
-                        data_count, attempts + 1, k
+                        "Last page has %d data rows (< 2). Attempt %d (%s): inserting page break before last %d data rows",
+                        data_count, attempts + 1, pdf_layout, k
                     )
                     generate_books_indent_xlsx(
                         template,
@@ -477,15 +520,16 @@ def generate_pdf(
                         department_name=department_name,
                         break_before_last_rows=k
                     )
-                    if convert_xlsx_with_libreoffice(xlsx_path, output_pdf_path):
+                    if convert_xlsx_with_libreoffice(xlsx_path, output_pdf_path, fit_width=use_fit_width):
                         data_count = count_data_rows_on_last_pdf_page(output_pdf_path, rows)
-                        logger.info("Attempt %d produced PDF with %d data rows on last page", attempts + 1, data_count)
+                        logger.info("Attempt %d (%s) produced PDF with %d data rows on last page", attempts + 1, pdf_layout, data_count)
                         if data_count >= 2:
                             break
                     k += 1
                     attempts += 1
 
-                return output_pdf_path, "libreoffice"
+                logger.info("LibreOffice PDF complete: method=libreoffice pdf_layout=%s", pdf_layout)
+                return output_pdf_path, "libreoffice", pdf_layout
         except Exception as exc:
             logger.warning("LibreOffice conversion failed or raised exception: %s; falling back to ReportLab", exc)
 
@@ -512,4 +556,19 @@ def generate_pdf(
         k += 1
         attempts += 1
 
-    return output_pdf_path, "reportlab"
+    logger.info("ReportLab PDF complete: method=reportlab pdf_layout=fit_width")
+    return output_pdf_path, "reportlab", "fit_width"
+
+
+def generate_pdf(
+    xlsx_path: Path,
+    template: IndentTemplate,
+    rows: List[Dict[str, Any]],
+    output_pdf_path: Path,
+    department_name: Optional[str] = None
+) -> Tuple[Path, str]:
+    """Backwards-compatible 2-tuple wrapper around generate_pdf_with_layout."""
+    path, method, _ = generate_pdf_with_layout(
+        xlsx_path, template, rows, output_pdf_path, department_name=department_name
+    )
+    return path, method

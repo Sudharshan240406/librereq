@@ -22,7 +22,7 @@ from app.services.book_parser import extract_books_for_course
 from app.services.semester import cross_check_semester
 from app.services.template_engine import IndentTemplate, prepare_indent_rows
 from app.services.excel_generator import generate_books_indent_xlsx
-from app.services.pdf_generator import generate_pdf
+from app.services.pdf_generator import generate_pdf_with_layout
 
 logger = logging.getLogger(__name__)
 
@@ -201,7 +201,8 @@ async def process_syllabus(
     pdf_path = STORAGE_DIR / f"Books_Indent_{syllabus_id}.pdf"
 
     generate_books_indent_xlsx(template, rows, xlsx_path, department_name=DEPARTMENT_NAME)
-    _, pdf_method = generate_pdf(xlsx_path, template, rows, pdf_path, department_name=DEPARTMENT_NAME)
+    _, pdf_method, pdf_layout = generate_pdf_with_layout(xlsx_path, template, rows, pdf_path, department_name=DEPARTMENT_NAME)
+    logger.info("Generated PDF for %s using method=%s pdf_layout=%s", syllabus_id, pdf_method, pdf_layout)
 
     # Record exports in database
     db_export_xlsx = ExportModel(
@@ -225,6 +226,7 @@ async def process_syllabus(
         book_count=total_books,
         warnings=all_warnings,
         pdf_method=pdf_method,
+        pdf_layout=pdf_layout,
         watermark_default=WATERMARK_ENABLED_DEFAULT,
         downloads=DownloadLinks(
             xlsx=f"/api/download/{syllabus_id}/xlsx",
