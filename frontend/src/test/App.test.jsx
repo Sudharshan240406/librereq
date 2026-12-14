@@ -16,13 +16,13 @@ describe('LibreReq App States and Watermark Integration', () => {
     render(<App />);
 
     expect(screen.getByText('LibreReq')).toBeInTheDocument();
-    expect(screen.getByText('Upload a VTU syllabus PDF to generate the Books Indent')).toBeInTheDocument();
+    expect(screen.getByText("Turn a VTU syllabus into the library's Books Indent.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /choose pdf/i })).toBeInTheDocument();
-    expect(screen.getByText(/Drag and drop the syllabus PDF here/i)).toBeInTheDocument();
-    expect(screen.getByText(/Maximum file size 20 MB/i)).toBeInTheDocument();
+    expect(screen.getByText(/Drop the syllabus PDF here/i)).toBeInTheDocument();
+    expect(screen.getByText('Up to 20 MB')).toBeInTheDocument();
   });
 
-  it('State 4 (ERROR): client-side check prevents non-PDF and displays friendly error', async () => {
+  it('State 1 (UPLOAD): client-side check prevents non-PDF and displays inline error', async () => {
     render(<App />);
 
     const fileInput = screen.getByTestId('file-input');
@@ -31,14 +31,10 @@ describe('LibreReq App States and Watermark Integration', () => {
     fireEvent.change(fileInput, { target: { files: [fakeTxtFile] } });
 
     expect(await screen.findByText(ERROR_MESSAGES.INVALID_FILE_TYPE)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
-
-    // Click "Try again" resets back to upload state
-    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
-    expect(screen.getByText('Upload a VTU syllabus PDF to generate the Books Indent')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /choose pdf/i })).toBeInTheDocument();
   });
 
-  it('State 4 (ERROR): client-side check prevents files > 20 MB', async () => {
+  it('State 1 (UPLOAD): client-side check prevents files > 20 MB inline', async () => {
     render(<App />);
 
     const fileInput = screen.getByTestId('file-input');
@@ -109,7 +105,7 @@ describe('LibreReq App States and Watermark Integration', () => {
     expect(screen.getByTestId('summary-semester')).toHaveTextContent('Sem V');
     expect(screen.getByTestId('summary-courses')).toHaveTextContent('9');
     expect(screen.getByTestId('summary-books')).toHaveTextContent('39');
-    expect(screen.getByTestId('summary-pdf-method')).toHaveTextContent('libreoffice');
+    expect(screen.queryByTestId('pdf-fallback-note')).not.toBeInTheDocument();
 
     // Warnings list
     expect(screen.getByText('Please check these entries')).toBeInTheDocument();
@@ -142,7 +138,22 @@ describe('LibreReq App States and Watermark Integration', () => {
 
     // "Process another syllabus" button resets back to UPLOAD state
     fireEvent.click(screen.getByTestId('reset-btn'));
-    expect(screen.getByText('Upload a VTU syllabus PDF to generate the Books Indent')).toBeInTheDocument();
+    expect(screen.getByText("Turn a VTU syllabus into the library's Books Indent.")).toBeInTheDocument();
+  });
+
+  it('ResultView shows ReportLab fallback note only when pdf_method is reportlab', () => {
+    const dummyData = {
+      syllabus_id: 'abc',
+      pdf_method: 'reportlab',
+      downloads: { xlsx: '/api/download/abc/xlsx', pdf: '/api/download/abc/pdf' },
+      watermark_default: true,
+      courses: []
+    };
+
+    render(<ResultView data={dummyData} onReset={() => {}} />);
+    expect(screen.getByTestId('pdf-fallback-note')).toHaveTextContent(
+      'This PDF uses the simple layout, so it may differ a little from the Excel.'
+    );
   });
 
   it('Watermark Switch: respects pre-existing browser localStorage preference', () => {

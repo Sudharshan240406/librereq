@@ -71,7 +71,7 @@ def test_playwright_watermark_toggle_and_download(live_server, tmp_path):
 
         # Step 3: Check initial watermark switch state
         switch_label = page.locator("#watermark-label")
-        assert switch_label.inner_text() == "KSIT watermark on PDF"
+        assert switch_label.inner_text() == "KSIT watermark on the PDF"
 
         toggle_btn = page.locator("#watermark-toggle")
         status_text = page.locator("#watermark-status-text")

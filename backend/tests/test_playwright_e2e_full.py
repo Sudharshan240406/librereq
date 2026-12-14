@@ -70,7 +70,7 @@ def test_playwright_e2e_full_workflow(single_service_url, tmp_path):
         page.goto(f"{single_service_url}/")
         assert "LibreReq" in page.title()
         assert page.locator(".main-title").inner_text() == "LibreReq"
-        assert "Upload a VTU syllabus PDF" in page.locator(".subtitle").inner_text()
+        assert "Turn a VTU syllabus" in page.locator(".subtitle").inner_text()
 
         # Step 2: Upload 3csesyll.pdf
         file_input = page.locator("#syllabus-file")
@@ -169,7 +169,7 @@ def test_playwright_e2e_full_workflow(single_service_url, tmp_path):
         # -------------------------------------------------------------
         # Part B: Error Screens Verification
         # -------------------------------------------------------------
-        # 1. Non-PDF (.txt renamed .pdf)
+        # 1. Non-PDF (.txt renamed .pdf) -> inline client-side validation
         corrupt_txt_pdf = tmp_path / "corrupt_notes.txt"
         corrupt_txt_pdf.write_text("Hello plain text not a pdf")
         file_input = page.locator("#syllabus-file")
@@ -178,9 +178,8 @@ def test_playwright_e2e_full_workflow(single_service_url, tmp_path):
         err_message = page.locator('[data-testid="error-message"]')
         err_message.wait_for(state="visible", timeout=10000)
         assert "not a valid PDF" in err_message.inner_text()
-        page.locator('[data-testid="try-again-btn"]').click()
 
-        # 2. Empty file (0 bytes)
+        # 2. Empty file (0 bytes) -> inline client-side validation
         empty_pdf = tmp_path / "empty.pdf"
         empty_pdf.write_bytes(b"")
         file_input = page.locator("#syllabus-file")
@@ -188,7 +187,6 @@ def test_playwright_e2e_full_workflow(single_service_url, tmp_path):
 
         err_message.wait_for(state="visible", timeout=10000)
         assert "empty (0 bytes)" in err_message.inner_text()
-        page.locator('[data-testid="try-again-btn"]').click()
 
         # 3. Non-syllabus PDF (clean PDF without VTU course headers)
         dummy_non_syllabus_pdf = tmp_path / "generic_doc.pdf"
