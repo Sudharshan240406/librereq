@@ -3,7 +3,7 @@ import { mapErrorToMessage } from '../utils/errorMapper';
 
 const MAX_SIZE_BYTES = 20 * 1024 * 1024; // 20 MB
 
-export default function UploadView({ onFileSelected }) {
+export default function UploadView({ onFileSelected, isWakingUp = false }) {
   const [isDragging, setIsDragging] = useState(false);
   const [inlineError, setInlineError] = useState(null);
   const fileInputRef = useRef(null);
@@ -134,6 +134,16 @@ export default function UploadView({ onFileSelected }) {
             data-testid="error-message"
           >
             {inlineError}
+          </p>
+        )}
+
+        {isWakingUp && (
+          <p
+            className="cold-start-notice"
+            role="status"
+            data-testid="cold-start-notice"
+          >
+            The server is waking up. The first upload can take up to a minute.
           </p>
         )}
       </div>

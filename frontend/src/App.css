@@ -324,6 +324,17 @@
   text-align: center;
 }
 
+.cold-start-notice {
+  margin-top: 12px;
+  padding: 8px 12px;
+  background-color: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13.5px;
+  text-align: center;
+}
+
 .upload-reassurance {
   display: flex;
   align-items: center;

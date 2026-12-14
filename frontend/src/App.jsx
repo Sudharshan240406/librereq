@@ -4,6 +4,7 @@ import ProcessingView from './components/ProcessingView';
 import ResultView from './components/ResultView';
 import ErrorView from './components/ErrorView';
 import Shelf from './components/Shelf';
+import { apiUrl } from './api';
 import './App.css';
 
 export const STATES = {
@@ -54,18 +55,46 @@ export default function App() {
 
   const [currentFile, setCurrentFile] = useState(null);
   const [errorInfo, setErrorInfo] = useState(null);
+  const [isWakingUp, setIsWakingUp] = useState(false);
   const abortControllerRef = useRef(null);
   const workspaceRef = useRef(null);
+
+  // Background health check for Render free-tier cold start notice
+  useEffect(() => {
+    let settled = false;
+    const controller = new AbortController();
+
+    const wakeTimer = setTimeout(() => {
+      if (!settled) {
+        setIsWakingUp(true);
+      }
+    }, 5000);
+
+    Promise.resolve()
+      .then(() => fetch(apiUrl('/health'), { signal: controller.signal }))
+      .catch(() => null)
+      .finally(() => {
+        settled = true;
+        clearTimeout(wakeTimer);
+        setIsWakingUp(false);
+      });
+
+    return () => {
+      settled = true;
+      clearTimeout(wakeTimer);
+      controller.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (state !== STATES.UPLOAD && workspaceRef.current) {
       const timer = setTimeout(() => {
         const heading = workspaceRef.current?.querySelector('h2, [role="heading"]');
         if (heading) {
-          heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          heading.focus();
+          heading.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+          heading.focus?.();
         } else if (workspaceRef.current) {
-          workspaceRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          workspaceRef.current.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
         }
       }, 50);
       return () => clearTimeout(timer);
@@ -87,7 +116,7 @@ export default function App() {
     formData.append('file', file);
 
     try {
-      const response = await fetch('/api/process', {
+      const response = await fetch(apiUrl('/api/process'), {
         method: 'POST',
         body: formData,
         signal: controller.signal
@@ -196,6 +225,7 @@ export default function App() {
             <UploadView
               onFileSelected={handleFileSelected}
               onError={handleError}
+              isWakingUp={isWakingUp}
             />
           )}
 

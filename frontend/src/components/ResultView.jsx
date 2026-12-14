@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiUrl } from '../api';
 
 const STORAGE_KEY = 'librereq_pdf_watermark';
 
@@ -28,8 +29,8 @@ export default function ResultView({ data, onReset }) {
     }
   };
 
-  const excelUrl = data?.downloads?.xlsx || `/api/download/${data?.syllabus_id}/xlsx`;
-  const basePdfUrl = data?.downloads?.pdf || `/api/download/${data?.syllabus_id}/pdf`;
+  const excelUrl = apiUrl(data?.downloads?.xlsx || `/api/download/${data?.syllabus_id}/xlsx`);
+  const basePdfUrl = apiUrl(data?.downloads?.pdf || `/api/download/${data?.syllabus_id}/pdf`);
   const pdfUrl = `${basePdfUrl}?watermark=${watermarkOn}`;
 
   const warnings = data?.warnings || [];
