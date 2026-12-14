@@ -3,6 +3,7 @@ import UploadView from './components/UploadView';
 import ProcessingView from './components/ProcessingView';
 import ResultView from './components/ResultView';
 import ErrorView from './components/ErrorView';
+import Shelf from './components/Shelf';
 import './App.css';
 
 export const STATES = {
@@ -13,6 +14,24 @@ export const STATES = {
 };
 
 const TIMEOUT_MS = 120000; // 120 seconds timeout
+
+const BRAND_STEPS = [
+  {
+    num: 1,
+    desktop: 'Upload the syllabus PDF',
+    mobile: 'Upload'
+  },
+  {
+    num: 2,
+    desktop: "We read every course's book list",
+    mobile: 'We read it'
+  },
+  {
+    num: 3,
+    desktop: 'Download the Excel and the PDF',
+    mobile: 'Download'
+  }
+];
 
 export default function App() {
   const [resultData, setResultData] = useState(() => {
@@ -41,7 +60,7 @@ export default function App() {
   useEffect(() => {
     if (state !== STATES.UPLOAD && workspaceRef.current) {
       const timer = setTimeout(() => {
-        const heading = workspaceRef.current?.querySelector('h1, h2, [role="heading"]');
+        const heading = workspaceRef.current?.querySelector('h2, [role="heading"]');
         if (heading) {
           heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
           heading.focus();
@@ -58,7 +77,6 @@ export default function App() {
     setState(STATES.PROCESSING);
     setErrorInfo(null);
 
-    // Setup 120s timeout controller
     const controller = new AbortController();
     abortControllerRef.current = controller;
     const timeoutId = setTimeout(() => {
@@ -129,114 +147,75 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* Institutional Top Strip */}
-      <header className="catalogue-top-strip">
-        <div className="top-strip-inner">
-          <span className="top-strip-desktop">K.S. Institute of Technology</span>
-          <span className="top-strip-desktop">Department of CSE</span>
-          <span className="top-strip-mobile">KSIT · Dept. of CSE</span>
+      <header className="brand-panel">
+        <div className="brand-panel-content">
+          <div className="brand-identity">
+            <div
+              className="ksit-logo-badge"
+              aria-label="K.S. Institute of Technology logo"
+            >
+              <span className="ksit-logo-text">KSIT</span>
+            </div>
+            <div className="brand-titles">
+              <h1 className="brand-title main-title">LibreReq</h1>
+              <p className="brand-college">
+                K.S. Institute of Technology, Bengaluru
+              </p>
+            </div>
+          </div>
+
+          <p className="brand-tagline subtitle">
+            Turn a VTU syllabus into the library&apos;s Books Indent.
+          </p>
+
+          <ol className="brand-steps">
+            {BRAND_STEPS.map((step) => (
+              <li key={step.num} className="brand-step-item">
+                <span className="brand-step-num" aria-hidden="true">
+                  {step.num}
+                </span>
+                <span className="step-text-desktop">{step.desktop}</span>
+                <span className="step-text-mobile">{step.mobile}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div className="brand-shelf-bottom">
+          <Shelf />
         </div>
       </header>
 
-      {/* Main Asymmetric Layout */}
-      <main className="catalogue-main">
-        <div className="catalogue-grid">
-          {/* Left Column: Brand & Subtitle only */}
-          <aside className="catalogue-sidebar">
-            <div className="brand-row">
-              <svg
-                className="brand-mark-svg"
-                viewBox="0 0 32 32"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                aria-hidden="true"
-              >
-                <line
-                  x1="4"
-                  y1="26"
-                  x2="28"
-                  y2="26"
-                  stroke="#14213d"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <rect x="6" y="8" width="5" height="18" rx="1" fill="#14213d" />
-                <line
-                  x1="6"
-                  y1="12"
-                  x2="11"
-                  y2="12"
-                  stroke="#d6ad55"
-                  strokeWidth="1.5"
-                />
-                <rect x="13" y="5" width="5" height="21" rx="1" fill="#b5832a" />
-                <line
-                  x1="13"
-                  y1="9"
-                  x2="18"
-                  y2="9"
-                  stroke="#14213d"
-                  strokeWidth="1.5"
-                />
-                <g transform="rotate(12 20 26)">
-                  <rect
-                    x="20"
-                    y="8"
-                    width="5"
-                    height="18"
-                    rx="1"
-                    fill="#2f4b7c"
-                  />
-                  <line
-                    x1="20"
-                    y1="12"
-                    x2="25"
-                    y2="12"
-                    stroke="#d6ad55"
-                    strokeWidth="1.5"
-                  />
-                </g>
-              </svg>
-              <h1 className="brand-title main-title">LibreReq</h1>
-            </div>
+      <main
+        ref={workspaceRef}
+        className="working-area"
+        aria-label="Workspace"
+      >
+        <div className="working-area-inner">
+          {state === STATES.UPLOAD && (
+            <UploadView
+              onFileSelected={handleFileSelected}
+              onError={handleError}
+            />
+          )}
 
-            <p className="brand-subtitle subtitle">
-              Upload a VTU syllabus PDF to generate the Books Indent
-            </p>
-          </aside>
+          {state === STATES.PROCESSING && (
+            <ProcessingView fileName={currentFile?.name} />
+          )}
 
-          {/* Right Column: Working Area */}
-          <section
-            ref={workspaceRef}
-            className="catalogue-workspace"
-            aria-label="Workspace"
-          >
-            {state === STATES.UPLOAD && (
-              <UploadView
-                onFileSelected={handleFileSelected}
-                onError={handleError}
-              />
-            )}
+          {state === STATES.RESULT && (
+            <ResultView data={resultData} onReset={handleReset} />
+          )}
 
-            {state === STATES.PROCESSING && (
-              <ProcessingView fileName={currentFile?.name} />
-            )}
-
-            {state === STATES.RESULT && (
-              <ResultView data={resultData} onReset={handleReset} />
-            )}
-
-            {state === STATES.ERROR && (
-              <ErrorView error={errorInfo} onTryAgain={handleReset} />
-            )}
-          </section>
+          {state === STATES.ERROR && (
+            <ErrorView
+              error={errorInfo}
+              fileName={currentFile?.name}
+              onTryAgain={handleReset}
+            />
+          )}
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="catalogue-footer">
-        <p>Mini project BCS586, KSIT CSE, Batch 2027_CSE_34</p>
-      </footer>
     </div>
   );
 }

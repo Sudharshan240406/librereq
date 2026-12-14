@@ -8,24 +8,28 @@
 
 :root {
   /* Core palette */
-  --ink: #14213d;
-  --paper: #f6f1e7;
-  --card: #fffdf8;
+  --navy: #14213d;
+  --navy-2: #1d2f57;
+  --navy-mid: #2f4b7c;
   --brass: #b5832a;
-  --brick: #a63d2f;
-  --sage: #4b7f52;
+  --brass-dark: #8a6119;
+  --brass-tint: #f3e6c8;
+  --gold: #d6ad55;
+  --cream: #f6f1e7;
+  --card: #fffdf8;
   --line: #d9d2c3;
-  --navy-slate: #2f4b7c;
-  --gold-warm: #d6ad55;
+  --muted: #5b6270;
+  --sage: #4b7f52;
+  --brick: #a63d2f;
+  --switch-off: #b9b3a5;
 
   /* Typography */
   --font-heading: 'Source Serif 4', Georgia, serif;
   --font-body: 'Source Sans 3', system-ui, -apple-system, sans-serif;
 
   /* Geometry & Elevation */
-  --radius: 4px;
-  --shadow-subtle: 0 1px 3px rgba(20, 33, 61, 0.06);
-  --shadow-card: 0 2px 6px rgba(20, 33, 61, 0.08);
+  --card-radius: 10px;
+  --shadow-card: 0 1px 3px rgba(20, 33, 61, 0.10);
 
   /* 8px Spacing Scale */
   --space-1: 8px;
@@ -44,29 +48,23 @@
 
 html {
   font-size: 16px;
-  background-color: var(--paper);
+  background-color: var(--cream);
 }
 
 body {
   font-family: var(--font-body);
-  font-size: 18px;
-  line-height: 1.6;
-  color: var(--ink);
-  background-color: var(--paper);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--navy);
+  background-color: var(--cream);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-@media (max-width: 760px) {
-  body {
-    font-size: 16px;
-  }
 }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
   font-weight: 600;
-  color: var(--ink);
+  color: var(--navy);
   line-height: 1.25;
 }
 
