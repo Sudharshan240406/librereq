@@ -47,6 +47,28 @@ def is_libreoffice_available() -> bool:
     return find_libreoffice_executable() is not None
 
 
+def _prepare_xlsx_for_pdf(xlsx_path: Path, target_xlsx_path: Path) -> None:
+    """
+    Configures A4 Landscape and fit-to-1-page-wide scaling on a temporary copy
+    of the Excel workbook so LibreOffice never clips rightmost columns.
+    """
+    import openpyxl
+
+    wb = openpyxl.load_workbook(str(xlsx_path))
+    ws = wb.active
+    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.page_margins.left = 0.3
+    ws.page_margins.right = 0.3
+    ws.page_margins.top = 0.4
+    ws.page_margins.bottom = 0.4
+    wb.save(str(target_xlsx_path))
+    wb.close()
+
+
 def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path, timeout_seconds: int = 60) -> bool:
     """
     Attempts to convert an Excel workbook to PDF using headless LibreOffice.
@@ -63,8 +85,10 @@ def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path, timeou
 
     out_dir = str(output_pdf_path.parent.resolve())
     temp_profile_dir = Path(tempfile.mkdtemp(prefix="lo_profile_"))
+    pdf_ready_xlsx = temp_profile_dir / f"{xlsx_path.stem}_pdf_ready.xlsx"
 
     try:
+        _prepare_xlsx_for_pdf(xlsx_path, pdf_ready_xlsx)
         user_url = temp_profile_dir.resolve().as_uri()
         cmd = [
             soffice,
@@ -74,7 +98,7 @@ def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path, timeou
             "pdf:calc_pdf_Export",
             "--outdir",
             out_dir,
-            str(xlsx_path.resolve())
+            str(pdf_ready_xlsx.resolve())
         ]
 
         with _libreoffice_lock:
@@ -87,7 +111,7 @@ def convert_xlsx_with_libreoffice(xlsx_path: Path, output_pdf_path: Path, timeou
             )
 
         if res.returncode == 0:
-            expected_converted_name = xlsx_path.stem + ".pdf"
+            expected_converted_name = pdf_ready_xlsx.stem + ".pdf"
             converted_file = output_pdf_path.parent / expected_converted_name
             if converted_file.exists() and converted_file.stat().st_size > 0:
                 if converted_file.resolve() != output_pdf_path.resolve():
