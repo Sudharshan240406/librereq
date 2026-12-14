@@ -5,12 +5,13 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.config import STATIC_DIR, FRONTEND_DIST, TEMPLATE_DIR
+from app.config import STATIC_DIR, FRONTEND_DIST, TEMPLATE_DIR, ALLOWED_ORIGINS
 from app.db.session import init_db
 from app.routers.extract import router as extract_router
 from app.routers.process import router as process_router
@@ -56,6 +57,22 @@ app = FastAPI(
     version="3.0.0",
     lifespan=lifespan
 )
+
+
+def configure_cors(target_app: FastAPI, origins: list[str]) -> None:
+    """Enable CORS only for the explicitly configured origins."""
+    if origins:
+        target_app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["*"],
+            expose_headers=["Content-Disposition"],
+        )
+
+
+configure_cors(app, ALLOWED_ORIGINS)
 
 
 # Request Logging Middleware: logs id, method, path, content-length, status, and duration without file contents

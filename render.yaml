@@ -27,3 +27,5 @@ services:
         value: "Computer Science & Engineering"
       - key: FRONTEND_DIST
         value: "/app/frontend/dist"
+      - key: ALLOWED_ORIGINS
+        value: "https://your-app.vercel.app" # Replace with your Vercel frontend URL (comma-separated if multiple)

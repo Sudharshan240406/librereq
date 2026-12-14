@@ -46,3 +46,9 @@ WATERMARK_TEXT: str = os.getenv("WATERMARK_TEXT", "K.S. INSTITUTE OF TECHNOLOGY"
 
 # SQLite Database URL
 DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{STORAGE_DIR / 'librereq.db'}")
+
+# CORS allowed origins (comma-separated, empty by default for same-origin mode)
+def parse_allowed_origins(raw: str) -> list[str]:
+    return [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
+
+ALLOWED_ORIGINS: list[str] = parse_allowed_origins(os.getenv("ALLOWED_ORIGINS", ""))
