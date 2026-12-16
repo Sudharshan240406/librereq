@@ -337,44 +337,50 @@ def test_extract_warnings_empty_for_sample_pdf():
 
 def test_safety_checks_warnings():
     """
-    Validates safety checks:
-    - Title or author empty => warning
-    - Publisher only a year => warning
-    - Year not 4 digits => warning
-    - Word boundary violation => warning
+    Validates safety checks via internal reason codes and plain-wording output:
+    - Title or author empty => EMPTY_TITLE_OR_AUTHORS
+    - Publisher only a year => PUBLISHER_IS_YEAR
+    - Year not 4 digits => INVALID_YEAR
+    - Word boundary violation => WORD_BOUNDARY
+    - Authors may be inside the title => AUTHORS_IN_TITLE
+    - Plain-wording warnings never contain 'mis-parsed' or 'boundary'.
     """
     from app.schemas import Book
-    from app.services.book_parser import validate_book_safety
+    from app.services.book_parser import validate_book_reasons, validate_book_safety
 
-    # 1. Title or author empty
     b1 = Book(title="", authors="Some Author", publisher="Some Pub", edition="", year="2020", type="text")
-    w1 = validate_book_safety(b1, "1. Some Author, , Some Pub, 2020")
-    assert any("empty title or authors" in w for w in w1)
+    r1 = validate_book_reasons(b1, "1. Some Author, , Some Pub, 2020")
+    assert any(code == "EMPTY_TITLE_OR_AUTHORS" for code, _ in r1)
 
-    # 2. Publisher is only a year
     b2 = Book(title="Sample Title", authors="Sample Author", publisher="2020", edition="", year="2020", type="text")
-    w2 = validate_book_safety(b2, "1. Sample Author, Sample Title, 2020, 2020")
-    assert any("publisher is only a year" in w for w in w2)
+    r2 = validate_book_reasons(b2, "1. Sample Author, Sample Title, 2020, 2020")
+    assert any(code == "PUBLISHER_IS_YEAR" for code, _ in r2)
 
-    # 3. Year is not 4 digits
     b3 = Book(title="Sample Title", authors="Sample Author", publisher="Sample Pub", edition="", year="20", type="text")
-    w3 = validate_book_safety(b3, "1. Sample Author, Sample Title, Sample Pub, 20")
-    assert any("not 4 digits" in w for w in w3)
+    r3 = validate_book_reasons(b3, "1. Sample Author, Sample Title, Sample Pub, 20")
+    assert any(code == "INVALID_YEAR" for code, _ in r3)
 
-    # 4. Word boundary violation
-    # If title was cut mid-word: e.g. title is 'vironmental Science' inside 'Environmental Science'
     b4 = Book(title="vironmental Science", authors="Sample Author", publisher="Sample Pub", edition="", year="2020", type="text")
-    w4 = validate_book_safety(b4, "1. Sample Author, Environmental Science, Sample Pub, 2020")
-    assert any("does not start on word boundary" in w for w in w4)
+    r4 = validate_book_reasons(b4, "1. Sample Author, Environmental Science, Sample Pub, 2020")
+    assert any(code == "WORD_BOUNDARY" for code, _ in r4)
 
-    # 5. Authors may be inside the title
-    # Title contains person name list followed by colon:
     b5 = Book(title="Rajib Mall: Software Project Management", authors="Bob Hughes", publisher="McGraw", edition="", year="2018", type="text")
-    w5 = validate_book_safety(b5, "1. Bob Hughes, Rajib Mall: Software Project Management, McGraw, 2018")
-    assert any("Authors may be inside the title" in w for w in w5)
+    r5 = validate_book_reasons(b5, "1. Bob Hughes, Rajib Mall: Software Project Management, McGraw, 2018")
+    assert any(code == "AUTHORS_IN_TITLE" for code, _ in r5)
 
-    # Authors field is empty while title contains a colon:
     b6 = Book(title="Computer Networks: Principles", authors="", publisher="Pearson", edition="", year="2019", type="text")
-    w6 = validate_book_safety(b6, "1. Computer Networks: Principles, Pearson, 2019")
-    assert any("Authors may be inside the title" in w for w in w6)
+    r6 = validate_book_reasons(b6, "1. Computer Networks: Principles, Pearson, 2019")
+    assert any(code == "AUTHORS_IN_TITLE" for code, _ in r6)
+
+    for b, raw in [
+        (b1, "1. Some Author, , Some Pub, 2020"),
+        (b2, "1. Sample Author, Sample Title, 2020, 2020"),
+        (b3, "1. Sample Author, Sample Title, Sample Pub, 20"),
+        (b4, "1. Sample Author, Environmental Science, Sample Pub, 2020"),
+        (b5, "1. Bob Hughes, Rajib Mall: Software Project Management, McGraw, 2018"),
+        (b6, "1. Computer Networks: Principles, Pearson, 2019"),
+    ]:
+        for w in validate_book_safety(b, raw):
+            assert "mis-parsed" not in w.lower()
+            assert "boundary" not in w.lower()
 
