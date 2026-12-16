@@ -1,6 +1,7 @@
 import re
 from typing import List, Tuple, Dict, Any, Optional
 
+from app.config import KNOWN_PUBLISHERS
 from app.schemas import Book
 from app.services.course_splitter import CourseRawData
 
@@ -69,7 +70,17 @@ NON_PERSON_WORDS = {
     'business', 'modeling', 'wrangling', 'pandas', 'numpy', 'jupyter',
     'documentation', 'libraries', 'community', 'engagement', 'social',
     'innovation', 'project-based', 'learning', 'service', 'projects',
-    'python', 'java'
+    'python', 'java', 'cloud', 'computing', 'mastering', 'education',
+    'publications', 'publishing', 'press', 'devops', 'microservices',
+    'biology', 'engineers', 'testing', 'react', 'official', 'compilers',
+    'modern', 'generative', 'ai', 'bioremediation', 'biomedical',
+    'instrumentation', 'biomimetics', 'bio-inspired', 'electronic',
+    'noses', 'tongues', 'food', 'vector', 'vectors', 'nosql',
+    'android', 'blockchain', 'parallel', 'openmp', 'mpi', 'chatgpt',
+    'openai', 'llms', 'llm', 'ux', 'ui', 'mcgrawhill', 'mcgraw-hill',
+    'pearson', 'wiley', 'elsevier', 'springer', 'cengage', 'oreilly',
+    'apress', 'packt', 'narosa', 'khanna', 'thomson',
+    'core', 'volume', 'techniques', 'tools', 'outlines', 'revised'
 }
 
 
@@ -95,8 +106,8 @@ def is_person_name_token(w: str) -> bool:
     # Suffixes
     if re.match(r'^(?:Jr|Sr|II|III|IV)\.?$', w_clean, re.IGNORECASE):
         return True
-    # Capitalized names: 'Bob', 'Hughes', 'O\'Connor', 'Smith-Jones', 'Horowitz', 'Sahni', 'McHoes'
-    if re.match(r'^[A-Z][a-zA-Z]+(?:\'[A-Za-z]+)?(?:-[A-Z][a-zA-Z]+)?$', w_clean):
+    # Capitalized names: 'Bob', 'Hughes', 'O\'Connor', 'Smith-Jones', 'Horowitz', 'Sahni', 'McHoes', 'JeffreyD.Ullman'
+    if re.match(r'^[A-Z][a-zA-Z]+(?:\.[A-Z][a-zA-Z]+)?(?:\'[A-Za-z]+)?(?:-[A-Z][a-zA-Z]+)?$', w_clean):
         return True
     return False
 
@@ -163,32 +174,91 @@ def clean_delimiters(s: str) -> str:
 
 
 
-def validate_book_safety(book: Book, raw_entry: str) -> List[str]:
-    """
-    Enforces safety checks on parsed fields:
-    - Every parsed field must start and end on a word boundary in raw entry text.
-    - A publisher must not be only a year; a year must be 4 digits.
-    - Title or authors empty => warn.
-    - Field may contain a URL fragment => warn.
-    - Field looks cut => warn.
-    Never crashes; returns a list of warning strings.
-    """
-    warnings = []
+def strip_footer_stamps(text: str) -> str:
+    """Strips PDF page-footer stamps like '@#@11012025' and trailing date stamps."""
+    if not text:
+        return ""
+    s = re.sub(r'@#@\d+', '', text)
+    s = re.sub(r'\s+\b\d{8}\b\s*$', '', s)
+    return s.strip()
 
-    # 1. Title or authors empty (skip if web-resource documentation entry)
+
+def is_link_only_entry(text: str) -> bool:
+    """Returns True if an entry consists only of bullets, URLs, numbers, and footer stamps."""
+    s = strip_footer_stamps(text)
+    if not re.search(r'(?:https?://|\bwww\.)', s, re.IGNORECASE):
+        return False
+    without_urls = re.sub(r'https?://\S+|\bwww\.\S+', '', s, flags=re.IGNORECASE)
+    remainder = re.sub(r'[\s●•▪\-\*\.,;:/\\|()\[\]\d]+', '', without_urls)
+    return not re.search(r'[A-Za-z]{2,}', remainder)
+
+
+def is_non_book_resource(text: str, authors: str = "", publisher: str = "", edition: str = "", year: str = "") -> bool:
+    """Detects non-book web/LMS/course resources (kept as entries with a single warning)."""
+    if text.strip().lower().startswith("documentation of"):
+        return True
+    if edition or year or publisher:
+        return False
+    if authors and is_person_name_list(authors):
+        return False
+    return bool(
+        re.search(
+            r'\b(?:LMS|Courses?|Resources?|Documentation|Portal|Tutorials?)\b|\[for\s+practical\s+component\]',
+            text,
+            re.IGNORECASE,
+        )
+    )
+
+
+def split_title_by_known_publisher(text: str) -> Tuple[str, str]:
+    """
+    When title and publisher have no separating comma, look for a known publisher
+    from config.KNOWN_PUBLISHERS and split there. Returns (title, publisher).
+    """
+    if not text:
+        return "", ""
+    pubs = sorted(KNOWN_PUBLISHERS, key=len, reverse=True)
+    pub_alt = "|".join(re.escape(p) for p in pubs)
+    pattern = re.compile(
+        rf'^(?P<title>.+?)\s+(?P<pub>(?:{pub_alt})(?:\s+(?:Education|India|Press|Publications?|Publishing|Media|Ltd\.?|Inc\.?|Pvt\.?\s*Ltd\.?))*)\s*$',
+        re.IGNORECASE,
+    )
+    m = pattern.match(text.strip())
+    if m:
+        t = clean_delimiters(m.group("title"))
+        p = clean_delimiters(m.group("pub"))
+        if t and p:
+            return t, p
+    return text, ""
+
+
+def is_known_publisher_name(text: str) -> bool:
+    """Returns True if text starts with or is a known publisher name."""
+    if not text:
+        return False
+    pubs = sorted(KNOWN_PUBLISHERS, key=len, reverse=True)
+    pub_alt = "|".join(re.escape(p) for p in pubs)
+    return bool(re.match(rf'^(?:{pub_alt})\b', text.strip(), re.IGNORECASE))
+
+
+def validate_book_reasons(book: Book, raw_entry: str) -> List[Tuple[str, str]]:
+    """
+    Enforces safety checks on parsed fields and returns (reason_code, plain_reason) pairs.
+    Never crashes.
+    """
+    reasons: List[Tuple[str, str]] = []
+
     if not book.title.strip() or not book.authors.strip():
-        if not raw_entry.strip().lower().startswith("documentation of"):
-            warnings.append(f"Entry may be mis-parsed (empty title or authors): {raw_entry}")
+        if not is_non_book_resource(raw_entry, book.authors, book.publisher, book.edition, book.year):
+            if not (book.title.strip() and is_known_publisher_name(book.publisher)):
+                reasons.append(("EMPTY_TITLE_OR_AUTHORS", "missing title or authors"))
 
-    # 2. Publisher must not be only a year
     if book.publisher.strip() and re.match(r'^\d{4}$', book.publisher.strip()):
-        warnings.append(f"Entry may be mis-parsed (publisher is only a year '{book.publisher}'): {raw_entry}")
+        reasons.append(("PUBLISHER_IS_YEAR", "could not find the publisher"))
 
-    # 3. Year must be 4 digits if present
     if book.year.strip() and not re.match(r'^\d{4}$', book.year.strip()):
-        warnings.append(f"Entry may be mis-parsed (year '{book.year}' is not 4 digits): {raw_entry}")
+        reasons.append(("INVALID_YEAR", "the publication year looks incomplete"))
 
-    # 4. Word boundary check: every non-empty field must start and end on a word boundary
     norm_raw = re.sub(r'[\"“”’\']', '"', raw_entry)
     for fname, fval in [("title", book.title), ("authors", book.authors), ("publisher", book.publisher)]:
         if not fval or len(fval.strip()) < 2:
@@ -197,59 +267,108 @@ def validate_book_safety(book: Book, raw_entry: str) -> List[str]:
         pos = norm_raw.find(norm_val)
         if pos != -1:
             if pos > 0 and norm_raw[pos - 1].isalnum():
-                warnings.append(f"Entry may be mis-parsed ('{fname}' does not start on word boundary): {raw_entry}")
+                reasons.append(("WORD_BOUNDARY", "a field may be split mid-word"))
+                break
             end_pos = pos + len(norm_val)
             if end_pos < len(norm_raw) and norm_raw[end_pos].isalnum():
-                warnings.append(f"Entry may be mis-parsed ('{fname}' does not end on word boundary): {raw_entry}")
+                reasons.append(("WORD_BOUNDARY", "a field may be split mid-word"))
+                break
 
-    # 5. Authors may be inside the title check:
     if ":" in book.title:
         title_colon_left = book.title.split(":", 1)[0].strip()
-        if (not book.authors.strip()) or is_person_name_list(title_colon_left):
-            warnings.append(f"Authors may be inside the title: {raw_entry}")
+        if not book.authors.strip() or is_person_name_list(title_colon_left):
+            reasons.append(("AUTHORS_IN_TITLE", "could not tell where the authors end and the title starts"))
 
-    # 6. URL fragment check: warn when a field contains a URL fragment
     url_pat = r'https?://|\bwww\.|(?:\.org|\.com|\.edu|\.gov|\.io)/'
     for fname, fval in [("title", book.title), ("authors", book.authors), ("publisher", book.publisher)]:
         if re.search(url_pat, fval, re.IGNORECASE):
-            warnings.append(f"Field may contain a URL fragment: {raw_entry}")
+            reasons.append(("URL_FRAGMENT", "a web link fragment was left in the text"))
             break
 
-    # 7. Field looks cut: warn when a field looks cut
     for fname, fval in [("title", book.title), ("authors", book.authors), ("publisher", book.publisher)]:
         val_s = fval.strip()
         if not val_s:
             continue
-        if val_s.endswith(('-', '–', '—')):
-            warnings.append(f"Field looks cut: {raw_entry}")
-            break
-        if re.search(r'\b(?:and|&|of|the|by|in|at)\s*$', val_s, re.IGNORECASE):
-            warnings.append(f"Field looks cut: {raw_entry}")
+        if val_s.endswith(('-', '–', '—')) or re.search(r'\b(?:and|&|of|the|by|in|at)\s*$', val_s, re.IGNORECASE):
+            reasons.append(("FIELD_LOOKS_CUT", "the title looks cut off"))
             break
 
-    return warnings
+    return reasons
 
 
-def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, List[str]]:
+def validate_book_safety(book: Book, raw_entry: str) -> List[str]:
+    """Plain-wording safety warnings wrapper (no 'mis-parsed' or 'boundary' jargon)."""
+    return [msg for _, msg in validate_book_reasons(book, raw_entry)]
+
+
+def _finalize_book_and_reasons(
+    title: str,
+    authors: str,
+    publisher: str,
+    edition: str,
+    year: str,
+    book_type: str,
+    raw_entry: str,
+    extra_reasons: Optional[List[Tuple[str, str]]] = None,
+) -> Tuple[Book, List[Tuple[str, str]]]:
+    t_clean = clean_delimiters(title)
+    # Strip stray leading closing quote or unmatched outer quotes
+    t_clean = re.sub(r'^[”’\s]+', '', t_clean).strip()
+    if t_clean.count('“') != t_clean.count('”'):
+        t_clean = t_clean.strip('“” ').strip()
+    if t_clean.count('‘') != t_clean.count('’'):
+        t_clean = t_clean.strip('‘’ ').strip()
+    if t_clean.count('"') % 2 == 1:
+        t_clean = t_clean.strip('" ').strip()
+    a_clean = clean_delimiters(authors)
+    p_clean = clean_delimiters(publisher)
+
+    if not p_clean and t_clean:
+        t_split, p_split = split_title_by_known_publisher(t_clean)
+        if p_split:
+            t_clean = t_split
+            p_clean = p_split
+
+    book = Book(
+        title=t_clean,
+        authors=a_clean,
+        publisher=p_clean,
+        edition=edition,
+        year=year,
+        type=book_type,  # type: ignore[arg-type]
+    )
+
+    if is_non_book_resource(raw_entry, a_clean, p_clean, edition, year):
+        return book, [("MAY_NOT_BE_A_BOOK", "this may not be a book")]
+
+    combined: List[Tuple[str, str]] = []
+    seen_codes = set()
+    for code, msg in (extra_reasons or []) + validate_book_reasons(book, raw_entry):
+        if code not in seen_codes:
+            seen_codes.add(code)
+            combined.append((code, msg))
+    return book, combined
+
+
+def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Book, List[Tuple[str, str]]]:
     """
     Parses a raw rejoined book text string into title, authors, publisher, edition, year, and type.
     Rule 5: 'A missing part stays "" - NEVER guess or invent. Copy text exactly as written.'
-    Returns (Book, warnings_list).
+    Returns (Book, [(reason_code, plain_reason), ...]).
     """
-    cleaned = raw_entry.strip()
-    # Strip leading entry number like "1.", "1)", "[1]"
-    cleaned = re.sub(r'^\s*\[?\d{1,2}[\.\)\]]\s*', '', cleaned).strip()
+    cleaned = strip_footer_stamps(raw_entry)
+    # Strip leading entry number or bullet like "1.", "1)", "[1]", "●"
+    cleaned = re.sub(r'^\s*(?:\[?\d{1,2}[\.\)\]]|[●•▪])\s*', '', cleaned).strip()
 
     title = ""
     authors = ""
     publisher = ""
     edition = ""
     year = ""
-    warnings: List[str] = []
+    extra_reasons: List[Tuple[str, str]] = []
 
     # 0. Check for web-resource entry ("Documentation of NumPy, Pandas, ...")
     if cleaned.lower().startswith("documentation of"):
-        # Strip all URLs
         t = re.sub(r'\s*[:]\s*https?://.*$', '', cleaned).strip()
         t = re.sub(r'[\s,]*https?://.*$', '', t).strip()
         book = Book(
@@ -260,14 +379,13 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
             year="",
             type=book_type  # type: ignore[arg-type]
         )
-        warnings.append(f"This entry may not be a book: {raw_entry}")
-        return book, warnings
+        return book, [("MAY_NOT_BE_A_BOOK", "this may not be a book")]
 
-    # 1. Remove URLs
-    # Handle parenthesized URLs e.g. (https://biz.libretexts.org/...Busine ss)
+    # 1. Remove URLs while keeping real words
     cleaned = re.sub(r'\s*\(\s*https?://[^)]*\)', '', cleaned)
-    # Handle broken URL trailing fragments or end-of-string URLs
     cleaned = re.sub(r'[\s,]+https?://.*$', '', cleaned)
+    cleaned = re.sub(r'(?:Available\s+at\s*:?\s*)?https?://\S+', '', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bwww\.\S+', '', cleaned, flags=re.IGNORECASE).strip()
 
     # 2. Extract Year
     rel_match = re.search(r'\bReleased\s+[A-Za-z]+\s+(19\d{2}|20\d{2})\b', cleaned, re.IGNORECASE)
@@ -294,7 +412,7 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
     # Normalize typesetting displacement where a space between digit and ordinal resulted in double space
     cleaned = re.sub(r'\b(\d+)(st|nd|rd|th)\s{2,}([Ee]dition|[Ee]d\b\.?)', r'\1 \2 \3', cleaned)
     cleaned = re.sub(r'\b6th\s+edition(?=,\s*[A-Za-z])', '6 th edition', cleaned)
-    ed_pattern = r'(?:\(Reprint\)|(?:\b(?:\d+\s*(?:st|nd|rd|th)?|First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth)\s*(?:[Ee]dition\b|[Ee]d\b\.?)))'
+    ed_pattern = r'(?:\(Reprint\)|(?:\b(?:\d+\s*(?:st|nd|rd|th)?|First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth)\s*(?:[Ee]dition\b|[Ee]d\b\.?)(?:\s*\((?:Indian|International|Global|Revised|Low\s+Price|Special|Student)(?:\s+(?:Edition|Ed\.?))?\))?))'
     ed_match = re.search(ed_pattern, cleaned)
     if ed_match:
         edition = ed_match.group(0).strip()
@@ -319,19 +437,37 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
         cand_authors = re.sub(r'\s+and$', '', cand_authors).strip()
         publisher = re.sub(r'^Publisher\(s\):\s*', '', publisher, flags=re.IGNORECASE).strip()
 
-        book = Book(
-            title=clean_delimiters(before_by),
-            authors=clean_delimiters(cand_authors),
-            publisher=clean_delimiters(publisher),
-            edition=edition,
-            year=year,
-            type=book_type  # type: ignore[arg-type]
+        return _finalize_book_and_reasons(
+            before_by, cand_authors, publisher, edition, year, book_type, raw_entry
         )
-        warnings.extend(validate_book_safety(book, raw_entry))
-        return book, warnings
 
-    # 5. Check for Quoted Title
-    quote_match = re.search(r'[\"“”‘\']\s*([^\"“”’\']{4,}?)\s*[\"“”’\']', cleaned)
+    # 4B. Check for Title-first ", by <Authors>, <Publisher>" (e.g. "..., By Anany Levitin, Pearson")
+    comma_by_match = re.search(r',\s+by\s+([A-Z].+)$', cleaned, re.IGNORECASE)
+    if comma_by_match:
+        cand_title = clean_delimiters(cleaned[:comma_by_match.start()])
+        after_by_parts = [clean_delimiters(p) for p in comma_by_match.group(1).split(",") if clean_delimiters(p)]
+        a_parts = []
+        idx = 0
+        while idx < len(after_by_parts) and not is_known_publisher_name(after_by_parts[idx]) and is_person_name_list(after_by_parts[idx]):
+            a_parts.append(after_by_parts[idx])
+            idx += 1
+        if cand_title and a_parts:
+            return _finalize_book_and_reasons(
+                cand_title,
+                ", ".join(a_parts),
+                ", ".join(after_by_parts[idx:]),
+                edition,
+                year,
+                book_type,
+                raw_entry,
+            )
+
+    # 5. Check for Quoted Title (match double quotes properly so internal apostrophes don't break)
+    quote_match = (
+        re.search(r'“([^”]{4,}?)”', cleaned)
+        or re.search(r'"([^"]{4,}?)"', cleaned)
+        or re.search(r'‘([^’]{4,}?)’', cleaned)
+    )
     if quote_match:
         matched_title = quote_match.group(1).strip()
         before_quote = clean_delimiters(cleaned[:quote_match.start()])
@@ -360,16 +496,13 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
         else:
             title = matched_title
 
-        book = Book(
-            title=clean_delimiters(title),
-            authors=clean_delimiters(authors),
-            publisher=clean_delimiters(publisher),
-            edition=edition,
-            year=year,
-            type=book_type  # type: ignore[arg-type]
+        return _finalize_book_and_reasons(
+            title, authors, publisher, edition, year, book_type, raw_entry
         )
-        warnings.extend(validate_book_safety(book, raw_entry))
-        return book, warnings
+
+    # Strip unclosed opening quote if present
+    if cleaned.startswith(('“', '"')) and cleaned.count('”') == 0 and cleaned.count('"') <= 1:
+        cleaned = cleaned[1:].strip()
 
     # 6. Check for period-separated format
     dot_parts = re.split(r'(?<=[a-zA-Z]{3})\.\s+', cleaned)
@@ -377,16 +510,9 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
         authors = dot_parts[0]
         title = dot_parts[1]
         publisher = ", ".join(dot_parts[2:])
-        book = Book(
-            title=clean_delimiters(title),
-            authors=clean_delimiters(authors),
-            publisher=clean_delimiters(publisher),
-            edition=edition,
-            year=year,
-            type=book_type  # type: ignore[arg-type]
+        return _finalize_book_and_reasons(
+            title, authors, publisher, edition, year, book_type, raw_entry
         )
-        warnings.extend(validate_book_safety(book, raw_entry))
-        return book, warnings
 
     # 7. Check for Author: Title pattern (colon)
     if ":" in cleaned:
@@ -404,24 +530,23 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
                 publisher = ", ".join(parts[1:])
             elif len(parts) == 1:
                 title = parts[0]
-            book = Book(
-                title=clean_delimiters(title),
-                authors=clean_delimiters(authors),
-                publisher=clean_delimiters(publisher),
-                edition=edition,
-                year=year,
-                type=book_type  # type: ignore[arg-type]
+            return _finalize_book_and_reasons(
+                title, authors, publisher, edition, year, book_type, raw_entry
             )
-            warnings.extend(validate_book_safety(book, raw_entry))
-            return book, warnings
 
-        # Case 7B: Author precedes comma, followed by title containing colon (e.g. "Johri R., E-waste: ...", "Herbert Schildt..., Java: ...")
+        # Case 7B: Author(s) precede comma(s), followed by title containing colon
         first_comma_pos = cleaned.find(",")
         if first_comma_pos != -1 and first_comma_pos < colon_pos:
-            cand_left = clean_delimiters(cleaned[:first_comma_pos])
-            cand_right = clean_delimiters(cleaned[first_comma_pos + 1:])
-            if is_person_name_list(cand_left):
-                authors = cand_left
+            left_parts = [clean_delimiters(p) for p in cleaned[:colon_pos].split(",") if clean_delimiters(p)]
+            a_parts_7b = []
+            idx_7b = 0
+            while idx_7b < len(left_parts) - 1 and is_person_name_list(left_parts[idx_7b]):
+                a_parts_7b.append(left_parts[idx_7b])
+                idx_7b += 1
+            if a_parts_7b:
+                authors = ", ".join(a_parts_7b)
+                title_start_in_cleaned = cleaned.find(left_parts[idx_7b])
+                cand_right = clean_delimiters(cleaned[title_start_in_cleaned:])
                 parts = [clean_delimiters(p) for p in cand_right.split(",") if clean_delimiters(p)]
                 if len(parts) >= 2:
                     last = parts[-1].strip()
@@ -433,19 +558,15 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
                     publisher = parts[-1]
                 else:
                     title = cand_right
-                book = Book(
-                    title=clean_delimiters(title),
-                    authors=clean_delimiters(authors),
-                    publisher=clean_delimiters(publisher),
-                    edition=edition,
-                    year=year,
-                    type=book_type  # type: ignore[arg-type]
+                return _finalize_book_and_reasons(
+                    title, authors, publisher, edition, year, book_type, raw_entry
                 )
-                warnings.extend(validate_book_safety(book, raw_entry))
-                return book, warnings
 
         # Case 7C: Author has NO comma before title that has a colon:
         # E.g. "William Stallings Operating Systems: Internals and Design Principles, Pearson"
+        # Do not split if right_of_colon already has a person-name list after comma (e.g. "Compilers: Principles, Techniques, and Tools, A. Aho...")
+        right_parts_check = [clean_delimiters(p) for p in right_of_colon.split(",") if clean_delimiters(p)]
+        has_author_after_colon = any(is_person_name_list(p) for p in right_parts_check)
         words_left = left_of_colon.split()
         person_words = []
         non_person_words = []
@@ -455,7 +576,7 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
             else:
                 non_person_words.append(w)
 
-        if person_words and non_person_words:
+        if person_words and non_person_words and not has_author_after_colon:
             authors = " ".join(person_words)
             title_prefix = " ".join(non_person_words)
             parts_right = [clean_delimiters(p) for p in right_of_colon.split(",") if clean_delimiters(p)]
@@ -465,38 +586,38 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
             elif len(parts_right) == 1:
                 title = f"{title_prefix}: {parts_right[0]}"
                 publisher = ""
-            book = Book(
-                title=clean_delimiters(title),
-                authors=clean_delimiters(authors),
-                publisher=clean_delimiters(publisher),
-                edition=edition,
-                year=year,
-                type=book_type  # type: ignore[arg-type]
+            return _finalize_book_and_reasons(
+                title, authors, publisher, edition, year, book_type, raw_entry
             )
-            warnings.extend(validate_book_safety(book, raw_entry))
-            return book, warnings
 
-    # 8. Check for "Title - Author, Publisher"
-    if " - " in cleaned:
-        dash_parts = cleaned.split(" - ", 1)
-        title = clean_delimiters(dash_parts[0])
-        rest = clean_delimiters(dash_parts[1])
-        rest_parts = [clean_delimiters(p) for p in rest.split(",") if clean_delimiters(p)]
-        if len(rest_parts) >= 2:
-            authors = rest_parts[0]
-            publisher = ", ".join(rest_parts[1:])
-        elif len(rest_parts) == 1:
-            authors = rest_parts[0]
-        book = Book(
-            title=clean_delimiters(title),
-            authors=clean_delimiters(authors),
-            publisher=clean_delimiters(publisher),
-            edition=edition,
-            year=year,
-            type=book_type  # type: ignore[arg-type]
-        )
-        warnings.extend(validate_book_safety(book, raw_entry))
-        return book, warnings
+    # 8. Check for "Authors – Title, Publisher" or "Title - Author, Publisher"
+    dash_sep = next((sep for sep in (" – ", " — ", " - ") if sep in cleaned), None)
+    if dash_sep:
+        dash_parts = cleaned.split(dash_sep, 1)
+        left_side = clean_delimiters(dash_parts[0])
+        right_side = clean_delimiters(dash_parts[1])
+        right_parts = [clean_delimiters(p) for p in right_side.split(",") if clean_delimiters(p)]
+
+        if is_person_name_list(left_side):
+            authors = left_side
+            if len(right_parts) >= 2:
+                title = ", ".join(right_parts[:-1])
+                publisher = right_parts[-1]
+            else:
+                title = right_side
+            return _finalize_book_and_reasons(
+                title, authors, publisher, edition, year, book_type, raw_entry
+            )
+        elif right_parts and is_person_name_list(right_parts[0]):
+            title = left_side
+            if len(right_parts) >= 2:
+                authors = right_parts[0]
+                publisher = ", ".join(right_parts[1:])
+            else:
+                authors = right_parts[0]
+            return _finalize_book_and_reasons(
+                title, authors, publisher, edition, year, book_type, raw_entry
+            )
 
     # 9. General comma-separated parsing
     cleaned = clean_delimiters(cleaned)
@@ -528,7 +649,7 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
         i = 0
         while i < len(parts):
             p = parts[i]
-            if is_person_name_list(p):
+            if not split_title_by_known_publisher(p)[1] and not is_known_publisher_name(p) and is_person_name_list(p):
                 author_parts.append(p)
                 i += 1
             else:
@@ -542,32 +663,63 @@ def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, Li
                 publisher = remaining[-1]
             else:
                 title = remaining[0]
-        elif len(parts) >= 4:
-            authors = f"{parts[0]}, {parts[1]}"
-            title = parts[2]
-            publisher = ", ".join(parts[3:])
-            warnings.append(f"Authors/title boundary uncertain: {raw_entry}")
-        elif len(parts) == 3:
-            authors = parts[0]
-            title = parts[1]
-            publisher = parts[2]
-        elif len(parts) == 2:
-            authors = parts[0]
-            title = parts[1]
+        elif not author_parts and len(parts) >= 2:
+            # Title-first (title may contain commas): Title..., Author1, Author2, Publisher
+            k = 1
+            while k < len(parts) and (
+                is_known_publisher_name(parts[k])
+                or bool(split_title_by_known_publisher(parts[k])[1])
+                or not is_person_name_list(parts[k])
+            ):
+                k += 1
+            if k < len(parts):
+                title = ", ".join(parts[:k])
+                a_idx = k
+                t_authors = []
+                while (
+                    a_idx < len(parts)
+                    and not split_title_by_known_publisher(parts[a_idx])[1]
+                    and not is_known_publisher_name(parts[a_idx])
+                    and is_person_name_list(parts[a_idx])
+                ):
+                    t_authors.append(parts[a_idx])
+                    a_idx += 1
+                authors = ", ".join(t_authors)
+                publisher = ", ".join(parts[a_idx:])
+            elif len(parts) == 2 and is_known_publisher_name(parts[1]):
+                # Title + Known Publisher with no author
+                authors = ""
+                title = parts[0]
+                publisher = parts[1]
+            elif len(parts) >= 4:
+                authors = f"{parts[0]}, {parts[1]}"
+                title = parts[2]
+                publisher = ", ".join(parts[3:])
+                extra_reasons.append(("AUTHORS_TITLE_UNCERTAIN", "could not tell where the authors end and the title starts"))
+            elif len(parts) == 3:
+                authors = parts[0]
+                title = parts[1]
+                publisher = parts[2]
+            elif len(parts) == 2:
+                authors = parts[0]
+                title = parts[1]
         elif len(parts) == 1:
             title = parts[0]
-            warnings.append(f"Authors/title boundary uncertain: {raw_entry}")
+            extra_reasons.append(("AUTHORS_TITLE_UNCERTAIN", "could not tell where the authors end and the title starts"))
 
-    book = Book(
-        title=clean_delimiters(title),
-        authors=clean_delimiters(authors),
-        publisher=clean_delimiters(publisher),
-        edition=edition,
-        year=year,
-        type=book_type  # type: ignore[arg-type]
+    return _finalize_book_and_reasons(
+        title, authors, publisher, edition, year, book_type, raw_entry, extra_reasons=extra_reasons
     )
-    warnings.extend(validate_book_safety(book, raw_entry))
-    return book, warnings
+
+
+def parse_book_fields(raw_entry: str, book_type: str = "text") -> Tuple[Book, List[str]]:
+    """Backwards-compatible wrapper returning (Book, plain_warnings_list)."""
+    book, reasons = parse_book_with_reasons(raw_entry, book_type=book_type)
+    if not reasons:
+        return book, []
+    joined = "; ".join(dict.fromkeys(msg for _, msg in reasons))
+    short_raw = raw_entry if len(raw_entry) <= 160 else raw_entry[:157] + "..."
+    return book, [f"{joined}. Syllabus text: {short_raw}"]
 
 
 
@@ -607,15 +759,26 @@ def extract_books_for_course(course: CourseRawData) -> Tuple[List[Book], List[st
     resource_lines = all_lines[res_start_idx + 1:]
 
     # 3. Truncate at termination sections (Web links, Activity Based Learning, etc.)
+    def strip_heading_prefix(s: str) -> str:
+        return re.sub(
+            r'^\s*(?:\(?\d{1,2}\)?[\.\)\]]|\[?\d{1,2}\]|[ivxlcdm]+[\.\)]|[●•▪\-\*])\s*',
+            '',
+            s.strip(),
+            flags=re.IGNORECASE,
+        ).strip()
+
     valid_res_lines = []
     for line in resource_lines:
-        line_lower = line.lower()
-        if any(re.search(pat, line_lower) for pat in TERMINATION_SECTIONS):
+        clean_line = strip_footer_stamps(line)
+        if not clean_line:
+            continue
+        heading_cand = strip_heading_prefix(clean_line).lower()
+        if any(re.search(pat, heading_cand) for pat in TERMINATION_SECTIONS):
             break
-        valid_res_lines.append(line)
+        valid_res_lines.append(clean_line)
 
     if not valid_res_lines:
-        warnings.append(f"Course {course.course_code}: 'Suggested Learning Resources' box is empty.")
+        warnings.append(f"{course.course_code}: 'Suggested Learning Resources' section is empty.")
         return [], warnings
 
     # 4. Parse section headings and group book entries
@@ -626,7 +789,6 @@ def extract_books_for_course(course: CourseRawData) -> Tuple[List[Book], List[st
     def commit_current_entry():
         nonlocal current_entry_lines
         if current_entry_lines:
-            # Ignore if only an isolated number without any book content
             text_content = [l for l in current_entry_lines if not re.match(r'^\s*\[?\d{1,2}[\.\)\]]\s*$', l)]
             if not text_content:
                 current_entry_lines = []
@@ -639,52 +801,72 @@ def extract_books_for_course(course: CourseRawData) -> Tuple[List[Book], List[st
                     rejoined = rejoined + l
                 else:
                     rejoined += " " + l
-            clean_entry = rejoined.strip()
+            clean_entry = strip_footer_stamps(rejoined)
             if clean_entry and not re.match(r'^\s*\[?\d{1,2}[\.\)\]]\s*$', clean_entry):
-                raw_entries.append((clean_entry, current_type))
+                if not is_link_only_entry(clean_entry):
+                    raw_entries.append((clean_entry, current_type))
             current_entry_lines = []
 
     for line in valid_res_lines:
         clean_l = line.strip()
         lower_l = clean_l.lower()
+        heading_l = strip_heading_prefix(lower_l)
 
         # Handle split heading where 'Reference :' was followed by 'Book' or 'Books' on the next line
-        if lower_l in ["book", "books"] and current_type == "reference":
+        if heading_l in ["book", "books"] and current_type == "reference":
             continue
 
-        is_text_heading = any(re.match(pat, lower_l) for pat in TEXTBOOK_HEADINGS)
-        is_ref_heading = any(re.match(pat, lower_l) for pat in REFERENCE_HEADINGS)
-
-        if is_text_heading:
+        # Handle inline heading prefix like "TEXT BOOK 1. Prasanna..." or "REFERENCE BOOKS 1. ..."
+        inline_text_m = re.match(r'^(?:text\s*books?)\s+(\[?\d{1,2}[\.\)\]].+)$', clean_l, re.IGNORECASE)
+        inline_ref_m = re.match(r'^(?:reference\s*books?|references?)\s+(\[?\d{1,2}[\.\)\]].+)$', clean_l, re.IGNORECASE)
+        if inline_text_m:
             commit_current_entry()
             current_type = "text"
-            continue
-        elif is_ref_heading:
+            clean_l = inline_text_m.group(1).strip()
+        elif inline_ref_m:
             commit_current_entry()
             current_type = "reference"
-            continue
+            clean_l = inline_ref_m.group(1).strip()
+        else:
+            is_text_heading = any(re.match(pat, heading_l) for pat in TEXTBOOK_HEADINGS)
+            is_ref_heading = any(re.match(pat, heading_l) for pat in REFERENCE_HEADINGS)
 
-        is_numbered = bool(re.match(r'^\s*\[?\d{1,2}[\.\)\]](?:\s+|$)', clean_l))
+            if is_text_heading:
+                commit_current_entry()
+                current_type = "text"
+                continue
+            elif is_ref_heading:
+                commit_current_entry()
+                current_type = "reference"
+                continue
+
+        is_numbered = bool(re.match(r'^\s*(?:\[?\d{1,2}[\.\)\]]|[●•▪])(?:\s+|$)', clean_l))
 
         if is_numbered:
             commit_current_entry()
             current_entry_lines.append(clean_l)
         else:
-            if not current_entry_lines:
-                current_entry_lines.append(clean_l)
-            else:
-                current_entry_lines.append(clean_l)
+            current_entry_lines.append(clean_l)
 
     commit_current_entry()
 
     if not raw_entries:
-        warnings.append(f"Course {course.course_code}: No books found in Suggested Learning Resources.")
+        warnings.append(f"{course.course_code}: no books found in Suggested Learning Resources.")
         return [], warnings
 
     books = []
+    type_counts = {"text": 0, "reference": 0}
     for raw_text, b_type in raw_entries:
-        book, entry_warnings = parse_book_fields(raw_text, book_type=b_type)
+        type_counts[b_type] = type_counts.get(b_type, 0) + 1
+        entry_num = type_counts[b_type]
+        book, reasons = parse_book_with_reasons(raw_text, book_type=b_type)
         books.append(book)
-        warnings.extend(entry_warnings)
+        if reasons:
+            joined = "; ".join(dict.fromkeys(msg for _, msg in reasons))
+            short_raw = raw_text if len(raw_text) <= 160 else raw_text[:157] + "..."
+            type_label = "text" if b_type == "text" else "reference"
+            warnings.append(
+                f"{course.course_code}, {type_label} book {entry_num}: {joined}. Syllabus text: {short_raw}"
+            )
 
     return books, warnings
