@@ -19,7 +19,7 @@ from app.schemas import ProcessResponse, DownloadLinks, ErrorResponse, Course
 from app.services.pdf_reader import read_pdf, PDFReadError
 from app.services.course_splitter import split_courses
 from app.services.book_parser import extract_books_for_course
-from app.services.semester import cross_check_semester
+from app.services.semester import resolve_course_semester, ROMAN_TO_ARABIC
 from app.services.template_engine import IndentTemplate, prepare_indent_rows
 from app.services.excel_generator import generate_books_indent_xlsx
 from app.services.pdf_generator import generate_pdf_with_layout
@@ -116,13 +116,11 @@ async def process_syllabus(
         if c_raw.warnings:
             all_warnings.extend(c_raw.warnings)
 
-        if c_raw.semester:
-            semesters_found.append(c_raw.semester)
-            warn = cross_check_semester(c_raw.semester, c_raw.course_code)
-            if warn:
-                all_warnings.append(warn)
-        else:
-            all_warnings.append(f"Course {c_raw.course_code}: Semester could not be found in course header")
+        resolved_sem, warn = resolve_course_semester(c_raw.semester, c_raw.course_code)
+        if warn:
+            all_warnings.append(warn)
+        if resolved_sem:
+            semesters_found.append(resolved_sem)
 
         books, course_warnings = extract_books_for_course(c_raw)
         all_warnings.extend(course_warnings)
@@ -130,14 +128,13 @@ async def process_syllabus(
         extracted_courses.append(Course(
             course_code=c_raw.course_code,
             course_title=c_raw.course_title,
-            semester=c_raw.semester,
+            semester=resolved_sem,
             books=books
         ))
 
     # 6. Overall semester
     # Mixed semesters: sorted unique list joined with ", " (e.g. "III, IV")
     if semesters_found:
-        from app.services.semester import ROMAN_TO_ARABIC
         unique_sems = sorted(list(set(semesters_found)), key=lambda s: ROMAN_TO_ARABIC.get(s, 99))
         overall_semester = ", ".join(unique_sems)
     else:

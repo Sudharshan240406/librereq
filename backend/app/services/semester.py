@@ -87,7 +87,30 @@ def cross_check_semester(course_sem: str, course_code: str) -> Optional[str]:
         return (
             f"Semester mismatch for course '{course_code}': "
             f"header indicates semester '{norm_sem}' (Sem {sem_num}), "
-            f"but course code indicates digit {code_digit} (Sem {code_roman})."
+            f"but course code indicates digit {code_digit} (Sem {code_roman}). "
+            f"Using semester '{code_roman}' from course code."
         )
 
     return None
+
+
+def resolve_course_semester(header_semester: Optional[str], course_code: str) -> Tuple[str, Optional[str]]:
+    """
+    Resolves a course's semester using the course code digit (1-8) first,
+    falling back to the normalized header semester only when the course code yields None.
+    - If header_semester is present and disagrees with the course code semester,
+      emits a mismatch warning noting that the course-code semester was used.
+    - If header_semester is missing/empty and the course code yields 1-8, resolves
+      silently with no warning.
+    - Returns ("", None) only if neither course code nor header yields a valid semester.
+    """
+    code_digit = extract_semester_digit_from_code(course_code)
+    if code_digit is not None:
+        resolved = ARABIC_TO_ROMAN[code_digit]
+        if header_semester and header_semester.strip():
+            warn = cross_check_semester(header_semester, course_code)
+            return resolved, warn
+        return resolved, None
+
+    norm_header = normalize_semester(header_semester)
+    return norm_header, None
