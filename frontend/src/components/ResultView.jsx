@@ -232,11 +232,11 @@ export default function ResultView({ data, onReset }) {
               <table className="preview-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '36px' }}>#</th>
+                    <th className="col-num-head">#</th>
                     <th>Book title</th>
                     <th>Author(s)</th>
                     <th>Publisher / edition / year</th>
-                    <th style={{ width: '96px' }}>Type</th>
+                    <th className="col-type-head">Type</th>
                   </tr>
                 </thead>
                 <tbody>

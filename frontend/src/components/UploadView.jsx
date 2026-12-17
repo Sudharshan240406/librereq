@@ -65,15 +65,6 @@ export default function UploadView({ onFileSelected, isWakingUp = false }) {
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              fileInputRef.current?.click();
-            }
-          }}
-          aria-label="Upload syllabus PDF"
         >
           <div className="upload-icon-circle" aria-hidden="true">
             <svg
@@ -96,7 +87,7 @@ export default function UploadView({ onFileSelected, isWakingUp = false }) {
             Drop the syllabus PDF here
           </h2>
           <p className="drop-tray-sub">
-            or pick the file from your computer
+            Pick a file from your computer
           </p>
 
           <div className="upload-chips" aria-label="Accepted file requirements">
@@ -122,7 +113,7 @@ export default function UploadView({ onFileSelected, isWakingUp = false }) {
             id="syllabus-file"
             data-testid="file-input"
             accept=".pdf,application/pdf"
-            style={{ display: 'none' }}
+            className="sr-only-input"
             onChange={handleInputChange}
           />
         </div>
@@ -162,7 +153,7 @@ export default function UploadView({ onFileSelected, isWakingUp = false }) {
         >
           <polyline points="20 6 9 17 4 12" />
         </svg>
-        <span>You get the Excel and the PDF in the KSIT format.</span>
+        <span>You get the Excel and the PDF in the KSIT format</span>
       </p>
     </div>
   );
