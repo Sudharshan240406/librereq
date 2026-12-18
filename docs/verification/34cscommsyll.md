@@ -343,7 +343,7 @@
 - **Year**: 2026
 - **Type**: text
 
-### NEEDS HUMAN CHECK — Book 3 (reference)
+### Book 3 (reference)
 
 - **Title**: Microsoft Excel 2019 Data Analysis and Business Modeling
 - **Authors**: Wayne L. Winston
@@ -361,7 +361,7 @@
 - **Year**: 2022
 - **Type**: reference
 
-### Book 5 (reference)
+### NEEDS HUMAN CHECK — Book 5 (reference)
 
 - **Title**: Documentation of NumPy, Pandas, Matplotlib and Seaborn Libraries
 - **Authors**: 

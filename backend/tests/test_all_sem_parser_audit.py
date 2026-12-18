@@ -146,3 +146,99 @@ def test_non_book_resources_plain_merged_warnings_no_jargon():
     for w in warnings:
         assert "mis-parsed" not in w.lower()
         assert "boundary" not in w.lower()
+
+
+def test_missing_suggested_learning_resources_fallback():
+    """Course lacking 'Suggested Learning Resources:' still parses standalone Textbooks/References headings."""
+    text = (
+        "Module 5\n"
+        "Books\n"
+        "Text Books:\n"
+        "1. William Stallings, Cryptography and Network Security, Pearson, 7th Edition, 2017.\n"
+        "References:\n"
+        "1. Keith M Martin, Everyday Cryptography, Oxford University Press, 2012.\n"
+        "2. V.K. Pachghare, Cryptography and Network Security, PHI, 2nd Edition.\n"
+        "Activity Based Learning\n"
+        "Group assignment\n"
+    )
+    course = CourseRawData(
+        course_code="BCS703",
+        course_title="Cryptography",
+        semester="VII",
+        start_page=1,
+        end_page=1,
+        pages=[PageData(page_number=1, text=text)],
+    )
+    books, warnings = extract_books_for_course(course)
+    assert len(books) == 3
+    assert [b.type for b in books] == ["text", "reference", "reference"]
+    assert not any("No 'Suggested Learning Resources' section found" in w for w in warnings)
+
+
+def test_first_year_header_slash_code_and_semester_inference():
+    """Supports '<Roman> Semester', 'Course Title:' / 'Course Code:', slash codes, and 1st-year digit inference."""
+    from app.services.course_splitter import split_courses
+    from app.services.semester import extract_semester_digit_from_code, resolve_course_semester
+
+    p1 = PageData(
+        page_number=1,
+        text=(
+            "16-2-2023\n"
+            "Applied Chemistry for Computer Science\n"
+            "Course Title:\n"
+            "&Engineering stream\n"
+            "Course Code: BCHES102/202 CIE Marks 50\n"
+            "Teaching Hours/Week 2:2:2:0\n"
+        ),
+    )
+    p2 = PageData(
+        page_number=2,
+        text=(
+            "16-2-2023\n"
+            "I Semester\n"
+            "Course Title: Mathematics-I for CSE\n"
+            "Course Code: BMATS101 CIE Marks 50\n"
+        ),
+    )
+    courses = split_courses([p1, p2])
+    assert len(courses) == 2
+    assert courses[0].course_code == "BCHES102/202"
+    assert "Applied Chemistry" in courses[0].course_title
+    assert courses[1].course_code == "BMATS101"
+    assert courses[1].semester == "I"
+    assert "Mathematics-I" in courses[1].course_title
+
+    assert extract_semester_digit_from_code("BCHES102/202") == 1
+    assert extract_semester_digit_from_code("BMATS201") == 2
+    assert extract_semester_digit_from_code("BPOPS103/203") == 1
+    sem, warn = resolve_course_semester("", "BCHES102/202")
+    assert sem == "I"
+    assert warn is None
+
+
+def test_prefix_cleanup_et_al_and_revised_edition():
+    """Strips TEXT BOOK prefixes, moves 'et al:'/'and <Name>.' to authors, and extracts Revised into edition."""
+    b1, _ = parse_book_fields("TEXT BOOK 1. Prasanna, Operating Systems, McGraw Hill, 2020.", "text")
+    assert b1.authors == "Prasanna"
+    assert b1.title == "Operating Systems"
+
+    b2, _ = parse_book_fields("TEXTBOOK: Rajkumar Buyya, Mastering Cloud Computing, McGraw Hill, 2017.", "text")
+    assert b2.authors == "Rajkumar Buyya"
+    assert b2.title == "Mastering Cloud Computing"
+
+    b3, _ = parse_book_fields(
+        '4. Seymour Lipschutz, “Data Structures Schaum’s Outlines”, Revised, McGraw-Hill, 2014.',
+        "reference",
+    )
+    assert b3.publisher == "McGraw-Hill"
+    assert b3.edition == "Revised"
+
+    b4, _ = parse_book_fields(
+        "1. A. Silberschatz, et al: Operating System Concepts, Wiley, 2nd Revised Edition, 2018.",
+        "text",
+    )
+    assert "et al" in b4.authors
+    assert b4.title == "Operating System Concepts"
+    assert "Revised" in b4.edition
+    assert b4.publisher == "Wiley"
+

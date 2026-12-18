@@ -58,6 +58,11 @@ def extract_semester_digit_from_code(course_code: str) -> Optional[int]:
         return None
 
     code = course_code.strip().upper()
+    # 1st-year cycle codes (e.g. BCHES102/202, BMATS101, BMATS201, BPHYS102/202, BPOPS103/203)
+    m_first_year = re.match(r'^[A-Z]{4,6}([12])\d{2}', code)
+    if m_first_year:
+        return int(m_first_year.group(1))
+
     # In all VTU schemes, the semester digit is the first digit following the department/subject letters
     m = re.search(r'[A-Z]+(\d)', code)
     if m:

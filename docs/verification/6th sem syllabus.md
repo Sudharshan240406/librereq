@@ -226,8 +226,8 @@
 
 ### Book 4 (reference)
 
-- **Title**: et al: The J2EE Tutorial
-- **Authors**: Stephanie Bodoff
+- **Title**: The J2EE Tutorial
+- **Authors**: Stephanie Bodoff, et al
 - **Publisher**: Pearson Education
 - **Edition**: 2 nd Edition
 - **Year**: 2004
@@ -257,8 +257,8 @@
 
 - **Title**: Systematic Approach to Data Structures using C
 - **Authors**: A M Padma Reddy
-- **Publisher**: 9th Revised Edition, Sri Nandi Publications
-- **Edition**: 
+- **Publisher**: Sri Nandi Publications
+- **Edition**: 9th Revised Edition
 - **Year**: 2009
 - **Type**: text
 
@@ -275,8 +275,8 @@
 
 - **Title**: Data Structures Schaum’s Outlines
 - **Authors**: Seymour Lipschutz
-- **Publisher**: Revised, McGraw-Hill
-- **Edition**: 1st Edition
+- **Publisher**: McGraw-Hill
+- **Edition**: 1st Edition (Revised)
 - **Year**: 2014
 - **Type**: reference
 

@@ -38,7 +38,7 @@ def _normalize_code(code_str: str) -> Tuple[str, Optional[str]]:
     Expected Result asserts BCS515A.
     Returns (normalized_code, warning_message).
     """
-    cleaned = re.sub(r'[^A-Za-z0-9]', '', code_str).upper()
+    cleaned = re.sub(r'[^A-Za-z0-9/]', '', code_str).upper()
 
     norm = cleaned
     warn = None
@@ -71,30 +71,47 @@ def split_courses(pages: List[PageData]) -> List[CourseRawData]:
         # Scan for "Course Code"
         for i, line in enumerate(lines):
             if "Course Code" in line:
-                after_label = line.split("Course Code", 1)[1].strip()
+                after_label = line.split("Course Code", 1)[1].lstrip(" :|\t")
                 tokens = after_label.split()
                 if tokens:
                     candidate = tokens[0]
-                    if re.match(r'^[A-Za-z0-9]{5,16}$', candidate):
+                    if re.match(r'^[A-Za-z0-9]{4,16}(?:/[A-Za-z0-9]{2,6})?$', candidate):
                         code_match = candidate
 
                 # Fallback: next line
                 if not code_match and i + 1 < len(lines):
                     next_tokens = lines[i + 1].strip().split()
-                    if next_tokens and re.match(r'^[A-Za-z0-9]{5,16}$', next_tokens[0]):
+                    if next_tokens and re.match(r'^[A-Za-z0-9]{4,16}(?:/[A-Za-z0-9]{2,6})?$', next_tokens[0]):
                         code_match = next_tokens[0]
 
-                # Extract Title: line above Course Code (skipping noise, template, and semester labels)
-                for k in range(i - 1, max(-1, i - 8), -1):
+                # Extract Title: check explicit "Course Title:" label first, else line above Course Code
+                for k in range(max(0, i - 4), i):
                     cand = lines[k].strip()
-                    if re.match(r'^(?:Annexure|Template|VTU|MKV|Page|\d+)\b', cand, re.IGNORECASE):
-                        continue
-                    if cand.upper() in ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', '1', '2', '3', '4', '5', '6', '7', '8', 'SEMESTER']:
-                        continue
-                    if re.match(r'^(?:Scheme|Type of Course)\b', cand, re.IGNORECASE):
-                        continue
-                    title_candidate = cand
-                    break
+                    if re.match(r'^Course\s*Title\s*[:|]', cand, re.IGNORECASE):
+                        after_ct = re.split(r'^Course\s*Title\s*[:|]\s*', cand, flags=re.IGNORECASE)[1].strip()
+                        if after_ct:
+                            title_candidate = after_ct
+                            if k + 1 < i and not lines[k + 1].strip().lower().startswith("course code"):
+                                title_candidate = f"{title_candidate} {lines[k + 1].strip()}"
+                        elif k + 1 < i and not lines[k + 1].strip().lower().startswith("course code"):
+                            nxt = lines[k + 1].strip()
+                            if nxt.startswith("&") and k - 1 >= 0:
+                                title_candidate = f"{lines[k - 1].strip()} {nxt}"
+                            else:
+                                title_candidate = nxt
+                        break
+
+                if not title_candidate:
+                    for k in range(i - 1, max(-1, i - 8), -1):
+                        cand = lines[k].strip()
+                        if re.match(r'^(?:Annexure|Template|VTU|MKV|Page|\d+)\b', cand, re.IGNORECASE):
+                            continue
+                        if cand.upper() in ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', '1', '2', '3', '4', '5', '6', '7', '8', 'SEMESTER']:
+                            continue
+                        if re.match(r'^(?:Scheme|Type of Course|Course Title)\b', cand, re.IGNORECASE):
+                            continue
+                        title_candidate = cand
+                        break
 
                 # Extract Semester: read ONLY from header row (before or after Course Code),
                 # never from text like "Semester End Examination" or "Semester (1-8)" or "per semester"
@@ -109,6 +126,14 @@ def split_courses(pages: List[PageData]) -> List[CourseRawData]:
                     m_same = re.search(r'\bSemester\b\s*[:|]?\s*([0-9IVX]+)\b', cand_line, re.IGNORECASE)
                     if m_same:
                         norm = normalize_semester(m_same.group(1))
+                        if norm:
+                            sem_candidate = norm
+                            break
+
+                    # Case 1B: "<Roman/Digit> Semester" (e.g. "I Semester", "II Semester")
+                    m_before = re.search(r'\b(VIII|VII|VI|IV|V|III|II|I|[1-8])\s+Semester\b', cand_line, re.IGNORECASE)
+                    if m_before:
+                        norm = normalize_semester(m_before.group(1))
                         if norm:
                             sem_candidate = norm
                             break
@@ -130,11 +155,11 @@ def split_courses(pages: List[PageData]) -> List[CourseRawData]:
                         if cell and "Course Code" in cell:
                             if col_idx + 1 < len(row) and row[col_idx + 1]:
                                 cand = row[col_idx + 1].strip().split()[0]
-                                if re.match(r'^[A-Za-z0-9]{5,16}$', cand):
+                                if re.match(r'^[A-Za-z0-9]{4,16}(?:/[A-Za-z0-9]{2,6})?$', cand):
                                     code_match = cand
                             elif row_idx + 1 < len(table) and table[row_idx + 1][col_idx]:
                                 cand = table[row_idx + 1][col_idx].strip().split()[0]
-                                if re.match(r'^[A-Za-z0-9]{5,16}$', cand):
+                                if re.match(r'^[A-Za-z0-9]{4,16}(?:/[A-Za-z0-9]{2,6})?$', cand):
                                     code_match = cand
 
         if code_match:

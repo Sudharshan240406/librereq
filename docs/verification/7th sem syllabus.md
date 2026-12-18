@@ -4,13 +4,9 @@
 - **SHA-256**: `baf8b0fc98fe17cf068f509724ba9719ee4e6c0147cd3e384cc7de1e4056d02e`
 - **Semester**: VII
 - **Courses**: 3
-- **Books**: 8 (3 text + 5 reference)
-- **Warnings**: 1
+- **Books**: 11 (4 text + 7 reference)
+- **Warnings**: 0
 - **PDF method**: `libreoffice`
-
-## Warnings
-
-- Course BCS703: No 'Suggested Learning Resources' section found.
 
 ## BCS701 — Internet of Things
 
@@ -89,5 +85,32 @@
 - **Type**: reference
 
 ## BCS703 — CRYPTOGRAPHY & NETWORK SECURITY
+
+### Book 1 (text)
+
+- **Title**: Cryptography and Network Security
+- **Authors**: William stallings
+- **Publisher**: Pearson Publication
+- **Edition**: Seventh Edition
+- **Year**: 
+- **Type**: text
+
+### Book 2 (reference)
+
+- **Title**: Everyday Cryptography
+- **Authors**: Keith M Martin
+- **Publisher**: Oxford University Press
+- **Edition**: 
+- **Year**: 
+- **Type**: reference
+
+### Book 3 (reference)
+
+- **Title**: Cryptography and Network Security
+- **Authors**: V.K Pachghare
+- **Publisher**: PHI
+- **Edition**: 2nd Edition
+- **Year**: 
+- **Type**: reference
 
 Verified by: ______ (name and date)

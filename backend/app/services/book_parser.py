@@ -322,6 +322,41 @@ def _finalize_book_and_reasons(
         t_clean = t_clean.strip('" ').strip()
     a_clean = clean_delimiters(authors)
     p_clean = clean_delimiters(publisher)
+    ed_clean = edition
+
+    # Move leading "et al:" / "et al." or "and <PersonName>." fragments back from Title to Authors
+    et_al_m = re.match(r'^(et\s+al\.?)\s*[:.,]\s*(.+)$', t_clean, re.IGNORECASE)
+    if et_al_m:
+        if a_clean:
+            a_clean = f"{a_clean}, {et_al_m.group(1)}"
+        else:
+            a_clean = et_al_m.group(1)
+        t_clean = clean_delimiters(et_al_m.group(2))
+
+    and_author_m = re.match(r'^(and\s+[A-Z][^.:,;]{1,40}?)\s*[.:]\s*(.+)$', t_clean)
+    if and_author_m and is_person_name_list(and_author_m.group(1)):
+        if a_clean:
+            a_clean = f"{a_clean} {and_author_m.group(1)}"
+        else:
+            a_clean = and_author_m.group(1)
+        t_clean = clean_delimiters(and_author_m.group(2))
+
+    # Extract "Revised" / "<N>th Revised Edition" from Publisher into Edition
+    rev_pub_m = re.search(
+        r'\b((?:\d+\s*(?:st|nd|rd|th)\s+)?Revised(?:\s+(?:Edition|Ed\.?))?)\b',
+        p_clean,
+        re.IGNORECASE,
+    )
+    if rev_pub_m:
+        rev_text = rev_pub_m.group(1).strip()
+        p_clean = clean_delimiters(
+            (p_clean[:rev_pub_m.start()].rstrip(" ,.") + ", " + p_clean[rev_pub_m.end():].lstrip(" ,.")).strip()
+        )
+        p_clean = re.sub(r'^,\s*|,\s*$', '', p_clean).strip()
+        if not ed_clean:
+            ed_clean = rev_text
+        elif "revised" not in ed_clean.lower():
+            ed_clean = f"{ed_clean} ({rev_text})" if rev_text.lower() == "revised" else rev_text
 
     if not p_clean and t_clean:
         t_split, p_split = split_title_by_known_publisher(t_clean)
@@ -333,12 +368,12 @@ def _finalize_book_and_reasons(
         title=t_clean,
         authors=a_clean,
         publisher=p_clean,
-        edition=edition,
+        edition=ed_clean,
         year=year,
         type=book_type,  # type: ignore[arg-type]
     )
 
-    if is_non_book_resource(raw_entry, a_clean, p_clean, edition, year):
+    if is_non_book_resource(raw_entry, a_clean, p_clean, ed_clean, year):
         return book, [("MAY_NOT_BE_A_BOOK", "this may not be a book")]
 
     combined: List[Tuple[str, str]] = []
@@ -357,6 +392,13 @@ def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Bo
     Returns (Book, [(reason_code, plain_reason), ...]).
     """
     cleaned = strip_footer_stamps(raw_entry)
+    # Strip leading TEXT BOOK / TEXTBOOK / REFERENCE BOOK prefixes before entry numbers
+    cleaned = re.sub(
+        r'^\s*(?:TEXT\s*BOOKS?|REFERENCE\s*BOOKS?)\s*[:\-]?\s*',
+        '',
+        cleaned,
+        flags=re.IGNORECASE,
+    ).strip()
     # Strip leading entry number or bullet like "1.", "1)", "[1]", "●"
     cleaned = re.sub(r'^\s*(?:\[?\d{1,2}[\.\)\]]|[●•▪])\s*', '', cleaned).strip()
 
@@ -412,7 +454,7 @@ def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Bo
     # Normalize typesetting displacement where a space between digit and ordinal resulted in double space
     cleaned = re.sub(r'\b(\d+)(st|nd|rd|th)\s{2,}([Ee]dition|[Ee]d\b\.?)', r'\1 \2 \3', cleaned)
     cleaned = re.sub(r'\b6th\s+edition(?=,\s*[A-Za-z])', '6 th edition', cleaned)
-    ed_pattern = r'(?:\(Reprint\)|(?:\b(?:\d+\s*(?:st|nd|rd|th)?|First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth)\s*(?:[Ee]dition\b|[Ee]d\b\.?)(?:\s*\((?:Indian|International|Global|Revised|Low\s+Price|Special|Student)(?:\s+(?:Edition|Ed\.?))?\))?))'
+    ed_pattern = r'(?:\(Reprint\)|(?:\b(?:\d+\s*(?:st|nd|rd|th)?(?:\s+Revised)?|First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth|Revised)\s*(?:[Ee]dition\b|[Ee]d\b\.?)(?:\s*\((?:Indian|International|Global|Revised|Low\s+Price|Special|Student)(?:\s+(?:Edition|Ed\.?))?\))?))'
     ed_match = re.search(ed_pattern, cleaned)
     if ed_match:
         edition = ed_match.group(0).strip()
@@ -745,20 +787,6 @@ def extract_books_for_course(course: CourseRawData) -> Tuple[List[Book], List[st
             if not is_noise:
                 all_lines.append(l)
 
-    # 2. Locate "Suggested Learning Resources"
-    res_start_idx = -1
-    for i, line in enumerate(all_lines):
-        if "suggested learning resources" in line.lower():
-            res_start_idx = i
-            break
-
-    if res_start_idx == -1:
-        warnings.append(f"Course {course.course_code}: No 'Suggested Learning Resources' section found.")
-        return [], warnings
-
-    resource_lines = all_lines[res_start_idx + 1:]
-
-    # 3. Truncate at termination sections (Web links, Activity Based Learning, etc.)
     def strip_heading_prefix(s: str) -> str:
         return re.sub(
             r'^\s*(?:\(?\d{1,2}\)?[\.\)\]]|\[?\d{1,2}\]|[ivxlcdm]+[\.\)]|[●•▪\-\*])\s*',
@@ -766,6 +794,29 @@ def extract_books_for_course(course: CourseRawData) -> Tuple[List[Book], List[st
             s.strip(),
             flags=re.IGNORECASE,
         ).strip()
+
+    # 2. Locate "Suggested Learning Resources" (fallback: standalone Textbooks / Reference headings)
+    res_start_idx = -1
+    for i, line in enumerate(all_lines):
+        if "suggested learning resources" in line.lower():
+            res_start_idx = i
+            break
+
+    if res_start_idx != -1:
+        resource_lines = all_lines[res_start_idx + 1:]
+    else:
+        fallback_idx = -1
+        for i, line in enumerate(all_lines):
+            h_cand = strip_heading_prefix(line.lower())
+            if any(re.match(pat, h_cand) for pat in TEXTBOOK_HEADINGS + REFERENCE_HEADINGS):
+                fallback_idx = i
+                break
+        if fallback_idx == -1:
+            warnings.append(f"Course {course.course_code}: No 'Suggested Learning Resources' section found.")
+            return [], warnings
+        resource_lines = all_lines[fallback_idx:]
+
+    # 3. Truncate at termination sections (Web links, Activity Based Learning, etc.)
 
     valid_res_lines = []
     for line in resource_lines:

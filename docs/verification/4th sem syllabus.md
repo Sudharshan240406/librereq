@@ -4,14 +4,13 @@
 - **SHA-256**: `4d125c43b5befeba9f0693b82aeba7da54a48ef3c44c62a7ca7d7218da13c7d5`
 - **Semester**: IV
 - **Courses**: 8
-- **Books**: 42 (11 text + 31 reference)
-- **Warnings**: 7
+- **Books**: 47 (13 text + 34 reference)
+- **Warnings**: 6
 - **PDF method**: `libreoffice`
 
 ## Warnings
 
 - Semester mismatch for course '1BCS401': header indicates semester 'III' (Sem 3), but course code indicates digit 4 (Sem IV). Using semester 'IV' from course code.
-- Course 1BCS401: No 'Suggested Learning Resources' section found.
 - Semester mismatch for course '1BCS403': header indicates semester 'III' (Sem 3), but course code indicates digit 4 (Sem IV). Using semester 'IV' from course code.
 - Semester mismatch for course '1BCS404': header indicates semester 'III' (Sem 3), but course code indicates digit 4 (Sem IV). Using semester 'IV' from course code.
 - 1BCSL406A, reference book 2: could not tell where the authors end and the title starts. Syllabus text: 2. React Router Team, React Router Documentation and API Reference, Latest Edition, React Router, latest online edition.
@@ -19,6 +18,51 @@
 - 1BCSL406A, reference book 6: the title looks cut off. Syllabus text: 6. Official React Documentation, React Team, Available at: https://react.dev/
 
 ## 1BCS401 — DISCRETE MATHEMATICS AND GRAPH THEORY
+
+### Book 1 (text)
+
+- **Title**: Discrete and Combinatorial Mathematics: An applied Introduction
+- **Authors**: Ralph P Grimaldi
+- **Publisher**: Pearson Education
+- **Edition**: 5th Edition
+- **Year**: 2004
+- **Type**: text
+
+### Book 2 (text)
+
+- **Title**: Graph Theory with Application to Engineering and Computer Science
+- **Authors**: Narsingh Deo
+- **Publisher**: Dover Publications, New York 20-16
+- **Edition**: 
+- **Year**: 
+- **Type**: text
+
+### Book 3 (reference)
+
+- **Title**: Discrete Mathematics and its Applications
+- **Authors**: Kenneth H Rosen
+- **Publisher**: McGraw Hill
+- **Edition**: 6th Edition
+- **Year**: 2007
+- **Type**: reference
+
+### Book 4 (reference)
+
+- **Title**: Discrete Mathematical Structures: Theory and Applications
+- **Authors**: D S Malik and M K Sen
+- **Publisher**: Thomson
+- **Edition**: 
+- **Year**: 2004
+- **Type**: reference
+
+### Book 5 (reference)
+
+- **Title**: Graph Theory with Applications
+- **Authors**: J A Bondy and U S R Murthy
+- **Publisher**: Springer
+- **Edition**: 1st Edition
+- **Year**: 2008
+- **Type**: reference
 
 ## 1BCS402 — Database Management Systems
 
@@ -210,7 +254,7 @@
 - **Year**: 2024
 - **Type**: text
 
-### NEEDS HUMAN CHECK — Book 2 (text)
+### Book 2 (text)
 
 - **Title**: React Quickly, Manning Publications
 - **Authors**: Morten Barklund and Azat Mardan
@@ -246,7 +290,7 @@
 - **Year**: 
 - **Type**: reference
 
-### NEEDS HUMAN CHECK — Book 6 (reference)
+### Book 6 (reference)
 
 - **Title**: Mozilla Developer Network (MDN), MDN Web Docs: HTML
 - **Authors**: CSS
@@ -264,7 +308,7 @@
 - **Year**: 
 - **Type**: reference
 
-### Book 8 (reference)
+### NEEDS HUMAN CHECK — Book 8 (reference)
 
 - **Title**: Latest Edition
 - **Authors**: Testing Library Community, React Testing Library Documentation
@@ -273,7 +317,7 @@
 - **Year**: 
 - **Type**: reference
 
-### Book 9 (reference)
+### NEEDS HUMAN CHECK — Book 9 (reference)
 
 - **Title**: React Team
 - **Authors**: Official React Documentation
