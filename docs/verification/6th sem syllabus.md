@@ -472,4 +472,5 @@
 
 ## BCSL657D — DEVOPS
 
-Verified by: ______ (name and date)
+Verified by: Shubhashree V S(2026-12-21)
+
