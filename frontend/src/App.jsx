@@ -179,11 +179,12 @@ export default function App() {
       <header className="brand-panel">
         <div className="brand-panel-content">
           <div className="brand-identity">
-            <div
-              className="ksit-logo-badge"
-              aria-label="K.S. Institute of Technology logo"
-            >
-              <span className="ksit-logo-text">KSIT</span>
+            <div className="ksit-logo-badge">
+              <img
+                src="/ksit-logo.png"
+                alt="KSIT Logo"
+                className="ksit-logo-img"
+              />
             </div>
             <div className="brand-titles">
               <h1 className="brand-title main-title">LibreReq</h1>

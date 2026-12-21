@@ -53,13 +53,11 @@
   flex-shrink: 0;
 }
 
-.ksit-logo-text {
-  font-family: var(--font-heading);
-  font-weight: 600;
-  font-size: 18px;
-  color: var(--navy);
-  letter-spacing: 0.04em;
-  line-height: 1;
+.ksit-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .brand-titles {
