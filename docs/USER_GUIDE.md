@@ -2,7 +2,7 @@
 
 LibreReq generates the official K.S. Institute of Technology (KSIT) Library Book Indent spreadsheet and printable PDF from an approved Visvesvaraya Technological University (VTU) syllabus PDF.
 
-The interface pairs a KSIT navy brand panel (logo badge, three-step guide, and decorative bookshelf) with a calm paper-coloured working area, using self-hosted typography (Source Serif 4 and Source Sans 3) and zero external network requests.
+The interface pairs a KSIT navy brand panel (official KSIT logo badge, three-step guide, and decorative bookshelf) with a calm paper-coloured working area, using self-hosted typography (Source Serif 4 and Source Sans 3) and zero external network requests.
 
 ---
 
@@ -14,7 +14,7 @@ On desktop screens (960 px and wider), the navy brand panel sits on the left and
 
 ![Upload View (Desktop)](screenshots/upload-1280.png)
 
-- **Drop Area:** "Drop the syllabus PDF here" inside the dashed brass border, "or pick the file from your computer" using **Choose PDF**.
+- **Drop Area:** "Drop the syllabus PDF here" inside the dashed brass border, "Pick a file from your computer" using **Choose PDF**.
 - **Accepted Files:** `PDF only`, `Up to 20 MB`, `VTU syllabus`. Wrong file types, empty files, or oversized files show a plain-language message directly under the drop area.
 - **Drag-Over Feedback:** Dragging a file over the drop area highlights it with a solid brass border and warm cream tint.
 
@@ -78,7 +78,9 @@ Click **Try again** to return to the upload card.
 
 ---
 
-## Technical Details
+## Technical Details & Live Deployment
 
-- **Single Service:** FastAPI serves the pre-built React frontend at `/` alongside `/api/process`, `/api/download/{id}/xlsx`, and `/api/download/{id}/pdf`.
-- **Self-Hosted Assets:** All fonts (`@fontsource/source-serif-4` and `@fontsource/source-sans-3`) and inline SVG graphics are bundled locally; no external network requests or CDNs are used.
+- **Live Deployment:** In production, the React frontend can be hosted on **Vercel** (`VITE_API_BASE_URL`) talking to the Dockerized FastAPI backend on **Render**, or served as a single unified FastAPI service at `/` alongside `/api/process`, `/api/download/{id}/xlsx`, and `/api/download/{id}/pdf`.
+- **Waking Up Render Free Tier (`/health`):** On free-tier Render instances, the backend sleeps after inactivity. Before a live demo, open `https://<your-backend>.onrender.com/health` (or wait for the app's automatic cold-start notice after 5 seconds) to wake the server so the first upload completes promptly.
+- **PDF & Excel Export:** Excel (`.xlsx`) is generated via `openpyxl` from `ksit_books_indent.json`, and **LibreOffice headless** (`soffice`) converts that workbook to A4 landscape PDF (falling back automatically to ReportLab only if LibreOffice is unavailable).
+- **Self-Hosted Assets:** All fonts (`@fontsource/source-serif-4` and `@fontsource/source-sans-3`), the KSIT logo (`ksit-logo.png`), and inline SVG graphics are bundled locally; no external font/UI CDNs are used.

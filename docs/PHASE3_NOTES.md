@@ -8,6 +8,7 @@ Welcome to **Phase 3 of LibreReq**! In Phase 1, we built the rule-based syllabus
 
 1. **Modern React + Vite Frontend (`frontend/`)**:
    - Single-page application architecture with four distinct states: `UPLOAD`, `PROCESSING`, `RESULT`, and `ERROR`.
+   - Official KSIT logo (`frontend/public/ksit-logo.png`) rendered inside the header badge (`frontend/src/App.jsx`, `frontend/src/App.css`, commit `f90a438`), replacing the earlier plain `"KSIT"` text placeholder, paired with the `unslop` UI polish pass (`dfe560e`).
    - Client-side pre-validation checking file extension (`.pdf`), emptiness (0 bytes), and file size limit (20 MB).
    - Animated status spinner with rotating progress status messages (*"Reading syllabus"*, *"Finding books"*, *"Building Excel and PDF"*).
    - 120-second timeout controller (`AbortController`) with user-friendly plain language error messaging.
@@ -46,6 +47,8 @@ librereq/
 ├── README.md                       # Comprehensive project overview and quickstart guide
 ├── frontend/                       # React + Vite Client Application
 │   ├── index.html                  # HTML5 entry point with responsive viewport
+│   ├── public/
+│   │   └── ksit-logo.png           # Official KSIT emblem displayed in the header badge
 │   ├── package.json                # React 18, Vite, Vitest, Testing Library dependencies
 │   ├── vite.config.js              # Vite configuration with /api proxy and Vitest runner
 │   └── src/
@@ -212,6 +215,11 @@ In development, we typically run two servers: Vite on port 3000 and FastAPI on p
    - On free tier container platforms (like Render or Railway), container restarts wipe local disk storage. Previous download links will expire after a redeploy unless a persistent disk volume is mounted.
 3. **Cold Starts**:
    - Free tier cloud instances spin down during periods of inactivity. The initial request to wake the container may take 30–50 seconds.
+
+### Post-Phase 3 Updates (Split Deployment & Peer Verification)
+- **Vercel + Render Split Deployment**: Alongside the single-service container, `frontend/src/api.js` (`VITE_API_BASE_URL`) and backend `ALLOWED_ORIGINS` CORS support allow hosting the React frontend on Vercel and the Docker backend on Render, with an automatic 5-second `/health` cold-start notice in `UploadView.jsx` (see `docs/DEPLOY_VERCEL.md`).
+- **PDF Layout & Font Hardening (`e8a85e4`, `05c1d28`)**: Added `fonts-crosextra-carlito` in `Dockerfile` and an automatic `fit_width` fallback (`pdf_layout` in `/api/process`) to prevent horizontal column clipping on Linux LibreOffice exports.
+- **Peer Verification Workflow (`docs/verification/`)**: Added unverified extraction reports for all 10 unique syllabus PDFs (`docs/verification/SUMMARY.md`, updated in `eeda75e`), with peer-verified PRs merged to `main` for 7th sem (PR #1 `cee4e41`, `44fc268` by Vanitha O) and 6th sem (PR #2 `1b38e19`, `093fd75` by Shubhashree V S).
 
 ---
 

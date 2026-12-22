@@ -199,6 +199,10 @@ All 21 unit and integration tests will execute and pass.
 2. **Scanned / Image-Only PDFs**: Image PDFs without an OCR text layer cannot be parsed; the API returns `SCANNED_PDF_NOT_SUPPORTED`.
 3. **Copies Requested Rule Pending**: Column G is currently left empty (`None`) pending institutional policy on textbook vs. reference copies calculation.
 
+### Subsequent Layout & Peer Verification Updates
+- **A4 Landscape & Split-Prevention (`e8a85e4`, `82fd328`, `05c1d28`)**: Configured A4 paper size (`9`) in `ksit_books_indent.json`, installed `fonts-crosextra-carlito` in Docker for Calibri-metric fidelity, and added a `fit_width` safety net (`pdf_layout` field in `/api/process`) so all 11 columns stay on one page width without horizontal clipping.
+- **Peer Verification Workflow (`docs/verification/`)**: Generated per-PDF extraction reports across all 10 unique syllabus PDFs (`docs/verification/SUMMARY.md`, updated in `eeda75e`) for manual human sign-off (`Verified by: <name> (<date>)`), with verified PRs merged for 7th sem (PR #1 `cee4e41`, `docs/verification/7th sem syllabus.md`) and 6th sem (PR #2 `1b38e19`, `docs/verification/6th sem syllabus.md`).
+
 ---
 
 ## 9. Check Your Understanding

@@ -208,6 +208,10 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 2. **VTU-Style Specificity**: Header detection assumes VTU syllabus format (`Course Code`, `Semester`, `Suggested Learning Resources`). Other university formats (e.g., Anna University, Autonomous college custom layouts) would require adjusting header patterns.
 3. **Missing Metadata in Source**: If a professor or syllabus drafter omitted an author or edition year in the syllabus text, LibreReq leaves that field as `""` (per Rule 5: never invent or guess).
 
+### Subsequent Generic Parser Hardening (`fix/all-sem-parser-audit` & `eeda75e`)
+- **Expanded Course & Semester Detection (`course_splitter.py`, `semester.py`)**: Supports `<Roman> Semester` headers (e.g., `I Semester`, `II Semester`), `Course Title:` / `Course Code:` colon labels, slash-style 1st-year course codes (e.g., `BCHES102/202`), and semester inference from `^[A-Z]{4,6}([12])\d{2}` when no semester header row is present. Course-code semester digits take priority over mismatching headers (`4e182d5`).
+- **Fallback Book Headings & Field Cleanup (`book_parser.py`)**: Falls back to standalone `Textbooks:` / `Reference books` headings when `Suggested Learning Resources:` is absent, strips `TEXT BOOK` / `TEXTBOOK:` prefixes, moves `et al:` / `and <Name>.` fragments back to `authors`, extracts `Revised` editions from `publisher`, and uses `KNOWN_PUBLISHERS` in `config.py` (`340e975`).
+
 ---
 
 ## 7. Check Your Understanding: 5 Conceptual Questions
