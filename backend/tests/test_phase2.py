@@ -343,3 +343,19 @@ def test_process_error_cases():
     assert r5.status_code == 422
     assert r5.json()["error_code"] == "NO_COURSES_FOUND"
     assert "This PDF does not look like a VTU syllabus" in r5.json()["message"]
+
+
+def test_process_zero_books_returns_422():
+    """Asserts that a PDF with a valid course header but zero detected books returns 422 NO_BOOKS_FOUND."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text(
+        (50, 50),
+        "Applied Chemistry for CSE\nCourse Title: Applied Chemistry\nCourse Code: BCHES102/202\nSemester: I\nCIE Marks 50\n",
+    )
+    b_nobooks = doc.tobytes()
+    doc.close()
+    res = client.post("/api/process", files={"file": ("nobooks.pdf", io.BytesIO(b_nobooks), "application/pdf")})
+    assert res.status_code == 422
+    assert res.json()["error_code"] == "NO_BOOKS_FOUND"
+    assert "No textbook or reference book entries" in res.json()["message"]

@@ -13,6 +13,8 @@ export const ERROR_MESSAGES = {
     'This PDF appears to be a scanned image or contains no readable digital text. Please upload an official digital VTU syllabus PDF.',
   NO_COURSES_FOUND:
     'This PDF does not look like a VTU syllabus. No course header (title, semester, course code) was found. Please upload the official VTU syllabus PDF.',
+  NO_BOOKS_FOUND:
+    'No textbook or reference book entries could be detected in this PDF. Please verify it contains a readable Textbooks or Suggested Learning Resources section.',
   NETWORK_ERROR:
     'Unable to reach the server. Please check your network connection and try again.',
   TIMEOUT_ERROR:

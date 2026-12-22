@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.config import STATIC_DIR, FRONTEND_DIST, TEMPLATE_DIR, ALLOWED_ORIGINS
+from app.config import STATIC_DIR, FRONTEND_DIST, TEMPLATE_DIR, ALLOWED_ORIGINS, DISABLE_DOCS
 from app.db.session import init_db
 from app.routers.extract import router as extract_router
 from app.routers.process import router as process_router
@@ -55,7 +55,10 @@ app = FastAPI(
     title="LibreReq - Intelligent Book Requirement Management System",
     description="Intelligent VTU Syllabus Extraction, KSIT Books Indent Template Engine, Excel/PDF Generation & React UI",
     version="3.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url=None if DISABLE_DOCS else "/docs",
+    redoc_url=None if DISABLE_DOCS else "/redoc",
+    openapi_url=None if DISABLE_DOCS else "/openapi.json",
 )
 
 

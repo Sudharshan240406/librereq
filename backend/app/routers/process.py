@@ -143,6 +143,16 @@ async def process_syllabus(
             content={"error_code": "NO_SEMESTER_FOUND", "message": "No semester found anywhere in the syllabus"}
         )
 
+    # 6B. Reject zero-book extractions instead of returning an empty Excel/PDF
+    if sum(len(c.books) for c in extracted_courses) == 0:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={
+                "error_code": "NO_BOOKS_FOUND",
+                "message": "No textbook or reference book entries could be detected in this PDF. Please verify it contains a readable 'Suggested Learning Resources' or 'Textbooks' section."
+            }
+        )
+
     # 7. Store in SQLite Database
     syllabus_id = uuid.uuid4().hex
     safe_db_filename = filename.replace("/", "_").replace("\\", "_")

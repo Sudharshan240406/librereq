@@ -220,6 +220,7 @@ In development, we typically run two servers: Vite on port 3000 and FastAPI on p
 - **Vercel + Render Split Deployment**: Alongside the single-service container, `frontend/src/api.js` (`VITE_API_BASE_URL`) and backend `ALLOWED_ORIGINS` CORS support allow hosting the React frontend on Vercel and the Docker backend on Render, with an automatic 5-second `/health` cold-start notice in `UploadView.jsx` (see `docs/DEPLOY_VERCEL.md`).
 - **PDF Layout & Font Hardening (`e8a85e4`, `05c1d28`)**: Added `fonts-crosextra-carlito` in `Dockerfile` and an automatic `fit_width` fallback (`pdf_layout` in `/api/process`) to prevent horizontal column clipping on Linux LibreOffice exports.
 - **Peer Verification Workflow (`docs/verification/`)**: Added unverified extraction reports for all 10 unique syllabus PDFs (`docs/verification/SUMMARY.md`, updated in `eeda75e`), with peer-verified PRs merged to `main` for 7th sem (PR #1 `cee4e41`, `44fc268` by Vanitha O) and 6th sem (PR #2 `1b38e19`, `093fd75` by Shubhashree V S).
+- **Pre-Viva Hardening & Test Count**: `/api/process` now rejects zero-book extractions with `422 NO_BOOKS_FOUND` (mapped in `errorMapper.js`), and `/docs`, `/redoc`, and `/openapi.json` are disabled when `ENV=production` or `DISABLE_DOCS=true` (while `/health` stays enabled). Current test suite status: **64 backend `pytest` tests passed** (`pytest backend/tests`) and **22 frontend Vitest tests passed**.
 
 ---
 

@@ -53,6 +53,12 @@ def parse_allowed_origins(raw: str) -> list[str]:
 
 ALLOWED_ORIGINS: list[str] = parse_allowed_origins(os.getenv("ALLOWED_ORIGINS", ""))
 
+# Disable Swagger/OpenAPI docs in production (ENV=production or DISABLE_DOCS=true)
+DISABLE_DOCS: bool = (
+    os.getenv("DISABLE_DOCS", "").lower() in ("true", "1", "yes")
+    or os.getenv("ENV", "").lower() == "production"
+)
+
 # Known publishers used to split title and publisher when a comma is missing
 KNOWN_PUBLISHERS: list[str] = [
     "Lambert Academic Publishing",
