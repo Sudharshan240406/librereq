@@ -359,3 +359,34 @@ def test_process_zero_books_returns_422():
     assert res.status_code == 422
     assert res.json()["error_code"] == "NO_BOOKS_FOUND"
     assert "No textbook or reference book entries" in res.json()["message"]
+
+
+def _assert_docs_disabled(monkeypatch, var_name: str, var_value: str):
+    import importlib
+    import app.config as app_config
+    import app.main as app_main
+
+    try:
+        with monkeypatch.context() as mp:
+            mp.delenv("DISABLE_DOCS", raising=False)
+            mp.delenv("ENV", raising=False)
+            mp.setenv(var_name, var_value)
+            importlib.reload(app_config)
+            importlib.reload(app_main)
+            docs_client = TestClient(app_main.app)
+            for route in ("/docs", "/redoc", "/openapi.json"):
+                assert docs_client.get(route).status_code == 404
+            assert docs_client.get("/health").status_code == 200
+    finally:
+        importlib.reload(app_config)
+        importlib.reload(app_main)
+
+
+def test_disable_docs_flag_blocks_docs_routes(monkeypatch):
+    """DISABLE_DOCS=true disables /docs, /redoc, and /openapi.json while keeping /health open."""
+    _assert_docs_disabled(monkeypatch, "DISABLE_DOCS", "true")
+
+
+def test_env_production_blocks_docs_routes(monkeypatch):
+    """ENV=production disables /docs, /redoc, and /openapi.json while keeping /health open."""
+    _assert_docs_disabled(monkeypatch, "ENV", "production")

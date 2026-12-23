@@ -196,3 +196,37 @@ def test_compare_with_sample_still_passes_on_excel(processed_syllabus, tmp_path)
     )
     assert res.returncode == 0, f"compare_with_sample failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
     assert "PASS" in res.stdout
+
+
+def test_watermark_preserves_metadata(tmp_path):
+    """Watermarking preserves original PDF metadata."""
+    meta = {"title": "Test Document", "author": "Test Author", "subject": "Test Subject"}
+    input_pdf = tmp_path / "input.pdf"
+    output_pdf = tmp_path / "output.pdf"
+    doc = fitz.open()
+    doc.set_metadata(meta)
+    doc.new_page(width=612, height=792)
+    doc.save(str(input_pdf))
+    doc.close()
+
+    apply_watermark_to_pdf(input_pdf, output_pdf)
+
+    with fitz.open(str(output_pdf)) as out_doc:
+        for key, value in meta.items():
+            assert out_doc.metadata.get(key) == value
+
+
+def test_watermark_custom_text(tmp_path):
+    """Watermarking renders caller-supplied custom text."""
+    input_pdf = tmp_path / "input.pdf"
+    output_pdf = tmp_path / "output.pdf"
+    doc = fitz.open()
+    doc.new_page(width=612, height=792)
+    doc.save(str(input_pdf))
+    doc.close()
+
+    apply_watermark_to_pdf(input_pdf, output_pdf, watermark_text="CONFIDENTIAL")
+
+    with fitz.open(str(output_pdf)) as out_doc:
+        assert len(out_doc) == 1
+        assert "CONFIDENTIAL" in out_doc[0].get_text()

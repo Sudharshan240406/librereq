@@ -8,7 +8,7 @@ An honest, examiner-ready reference covering LibreReq's real edge cases, design 
 
 - **Why it happens:** Some 1st-year VTU PDFs such as `samples/BCHES102.pdf` encode text without inter-word spaces (e.g., `CIEMarks`, `SEEMarks`, `TotalHoursofPedagogy`). Because `backend/app/services/book_parser.py` looks for spaced section markers like `"suggested learning resources"` and standalone `Textbooks:` / `Reference books` headings, it finds `0` books even though `course_splitter.py` detects the course header (`BCHES102/202`).
 - **How `/api/process` handles it:** Previously, `POST /api/process` returned `200 OK` and produced an empty 0-book Excel/PDF behind a green `"Books Indent is ready"` screen. With the pre-viva fix in `backend/app/routers/process.py` (tested in `test_process_zero_books_returns_422` and mapped in `frontend/src/utils/errorMapper.js`), any extraction with `book_count == 0` now returns `HTTP 422` with `error_code: "NO_BOOKS_FOUND"` before database writes or Excel/PDF generation.
-- **Note for live demo:** Make sure the pre-viva fix is committed, pushed, and redeployed to Render before uploading `BCHES102.pdf` live.
+- **Note for live demo:** Make sure the pre-viva fix is pushed and redeployed to Render before uploading `BCHES102.pdf` live.
 
 ---
 
@@ -53,10 +53,10 @@ An honest, examiner-ready reference covering LibreReq's real edge cases, design 
 ## 7. Testing & Documentation Consistency
 
 - **Automated test counts (verified locally):**
-  - **Backend (`pytest backend/tests`):** **64 passed, 0 failed** (includes `test_process_zero_books_returns_422`, golden benchmarks `golden_3csesyll.json` [39 books] and `golden_34cscommsyll.json` [42 books], `test_pdf_layout.py`, `test_watermark.py`, `test_hardening.py`, `test_cors.py`, `test_semester_priority.py`, `test_all_sem_parser_audit.py`, Playwright E2E tests, and local `test_watermark_service.py`).
+  - **Backend (`pytest backend/tests`):** **64 passed, 0 failed** (includes `test_process_zero_books_returns_422`, golden benchmarks `golden_3csesyll.json` [39 books] and `golden_34cscommsyll.json` [42 books], `test_pdf_layout.py`, `test_watermark.py`, `test_hardening.py`, `test_cors.py`, `test_semester_priority.py`, `test_all_sem_parser_audit.py`, and Playwright E2E tests).
   - **Frontend (`npm test -- --run` in `frontend/`):** **22 passed, 0 failed** across 4 Vitest files (`App.test.jsx`, `ShelfLoader.test.jsx`, `errorMapper.test.js`, `api.test.js`).
 - **Peer-verification workflow (`docs/verification/`):** Automated unverified reports were generated for all 10 unique PDFs in `docs/verification/SUMMARY.md` (commit `eeda75e`), with manual sign-off PRs merged to `main` for 7th sem (`cee4e41` / `44fc268`, verified by Vanitha O) and 6th sem (`1b38e19` / `093fd75`, verified by Shubhashree V S).
-- **Known minor UI polish:** `ResultView.jsx` displays `"across {courses.length} courses"` without singular/plural branching (e.g., `"1 courses"` for a single-course PDF). Also ensure `docs/LibreReq_Project_Report.docx` has `[Guide Name]`, `[Designation]`, pasted Chapter 7 screenshots, and the synced test count (`64`) updated before final printing.
+- **Known minor UI polish:** `ResultView.jsx` displays `"across {courses.length} courses"` without singular/plural branching (e.g., `"1 courses"` for a single-course PDF). Also ensure `docs/LibreReq_Project_Report_Submission.docx` has `[Guide Name]`, `[Designation]`, pasted Chapter 7 screenshots, and the synced test count (`64`) updated before final printing.
 
 ---
 
