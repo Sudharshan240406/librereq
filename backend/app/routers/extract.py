@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api", tags=["Extraction"])
     },
     summary="Extract textbooks and reference books from VTU syllabus PDF",
 )
-async def extract_syllabus(file: UploadFile = File(...)):
+def extract_syllabus(file: UploadFile = File(...)):
     """
     Extracts course details, textbooks, and reference books from an uploaded VTU syllabus PDF.
     Validates file format, file size, readability, and course structure.
@@ -39,7 +39,7 @@ async def extract_syllabus(file: UploadFile = File(...)):
         )
 
     # 2. Read file content and check size & emptiness
-    content = await file.read()
+    content = file.file.read()
     if len(content) == 0:
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,

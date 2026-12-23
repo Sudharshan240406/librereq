@@ -39,7 +39,7 @@ router = APIRouter(prefix="/api", tags=["Processing"])
     },
     summary="Process VTU syllabus PDF: extract, store, and generate Excel + PDF books indent",
 )
-async def process_syllabus(
+def process_syllabus(
     file: UploadFile = File(...),
     db: Session = Depends(get_db)
 ):
@@ -61,7 +61,7 @@ async def process_syllabus(
         )
 
     # 2. Read file content and check size & emptiness
-    content = await file.read()
+    content = file.file.read()
     if len(content) == 0:
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,

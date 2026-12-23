@@ -29,7 +29,7 @@ MIME_TYPES = {
     },
     summary="Download generated Books Indent Excel or PDF file"
 )
-async def download_export(
+def download_export(
     syllabus_id: str,
     file_format: str,
     watermark: Optional[bool] = Query(None, description="Whether to apply KSIT watermark to downloaded PDF (default from server settings)"),
