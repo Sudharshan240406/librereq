@@ -9,7 +9,7 @@ from app.services.course_splitter import CourseRawData
 TEXTBOOK_HEADINGS = [
     r'^text\s*books?[\'’s]*\s*(?:/\s*manuals?)?\s*:?$',
     r'^text\s*book[\'’s]*\s*(?:/\s*manuals?)?\s*:?$',
-    r'^books\s*:?$',  # Per Rule 3: '"Books" => type text'
+    r'^books(?:\s+\([^)]*(?:title|author|publisher|edition|year)[^)]*\))?\s*:?$',  # Per Rule 3: '"Books" => type text'; skip spaced column header descriptors (avoid spaceless PDFs)
 ]
 
 # Headings that designate reference books
@@ -35,6 +35,7 @@ NOISE_LINE_PATTERNS = [
     r'^annexure.*$',
     r'^.*template.*$',
     r'^\d{1,2}\s*$',             # isolated page numbers like "1", "3", "4"
+    r'^\d{1,2}-\d{1,2}-\d{4}\s*$', # page header dates like "16-2-2023"
     r'^\d{8}\s*$',               # date stamps like "12082024"
     r'^\d{1,2}\s+\d{8}\s*$',     # e.g. "3 12082024"
     r'^\d{8}\s+\d{1,2}\s*$',
@@ -80,7 +81,12 @@ NON_PERSON_WORDS = {
     'openai', 'llms', 'llm', 'ux', 'ui', 'mcgrawhill', 'mcgraw-hill',
     'pearson', 'wiley', 'elsevier', 'springer', 'cengage', 'oreilly',
     'apress', 'packt', 'narosa', 'khanna', 'thomson',
-    'core', 'volume', 'techniques', 'tools', 'outlines', 'revised'
+    'core', 'volume', 'techniques', 'tools', 'outlines', 'revised',
+    'physics', 'chemistry', 'optics', 'lasers', 'laser', 'quantum',
+    'superconductivity', 'solid', 'state', 'course', 'new', 'age',
+    'international', 'private', 'limited', 'ltd', 'company', 'stores',
+    'sons', 'university', 'universities', 'indian', 'reprint',
+    'for', 'of', 'the', 'with', 'from', 'to', 'in', 'on', 'by', 'into', 'non'
 }
 
 
@@ -230,6 +236,39 @@ def split_title_by_known_publisher(text: str) -> Tuple[str, str]:
         if t and p:
             return t, p
     return text, ""
+
+
+def _is_publisher_segment(text: str) -> bool:
+    """Checks known publishers plus spaced 'Mc Graw...' variants and 'Taylor & Francis'."""
+    if not text:
+        return False
+    norm = re.sub(r'\bmc\s+graw', 'McGraw', text.strip(), flags=re.IGNORECASE)
+    return is_known_publisher_name(norm) or bool(
+        re.match(r'^taylor\s*(?:&|and)\s*francis\b', norm, re.IGNORECASE)
+    )
+
+
+def _is_author_segment(text: str) -> bool:
+    """Checks person name lists and '<Name> with <Name>' co-author segments."""
+    if _is_publisher_segment(text):
+        return False
+    if is_person_name_list(text):
+        return True
+    cleaned = clean_delimiters(text)
+    if re.search(r'\s+with\s+', cleaned, re.IGNORECASE):
+        sides = re.split(r'\s+with\s+', cleaned, maxsplit=1, flags=re.IGNORECASE)
+        return all(is_person_name_list(s) and len(s.split()) >= 2 for s in sides)
+    return False
+
+
+def _split_title_and_publishers(remaining: List[str]) -> Tuple[str, str]:
+    """Peels all trailing known publisher segments from remaining parts while keeping >=1 title part."""
+    if len(remaining) < 2:
+        return remaining[0] if remaining else "", ""
+    pub_start = len(remaining) - 1
+    while pub_start > 1 and _is_publisher_segment(remaining[pub_start - 1]):
+        pub_start -= 1
+    return ", ".join(remaining[:pub_start]), ", ".join(remaining[pub_start:])
 
 
 def is_known_publisher_name(text: str) -> bool:
@@ -440,12 +479,12 @@ def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Bo
             year = paren_year.group(1)
             cleaned = (cleaned[:paren_year.start()] + " " + cleaned[paren_year.end():]).strip()
         else:
-            end_year = re.search(r'[\s,]+(19\d{2}|20\d{2})\.?\s*$', cleaned)
+            end_year = re.search(r'[\s,]+(19\d{2}|20\d{2})(?:\s+(?:[Ee]dition|[Ee]d\.?))?\.?\s*$', cleaned)
             if end_year:
                 year = end_year.group(1)
                 cleaned = cleaned[:end_year.start()].rstrip(" ,.") + "."
             else:
-                mid_year = re.search(r'[\s,]+(19\d{2}|20\d{2})[\s,.]+', cleaned)
+                mid_year = re.search(r'[\s,]+(19\d{2}|20\d{2})(?:\s+(?:[Ee]dition|[Ee]d\.?))?[\s,.]+', cleaned)
                 if mid_year:
                     year = mid_year.group(1)
                     cleaned = (cleaned[:mid_year.start()] + ", " + cleaned[mid_year.end():]).strip()
@@ -454,7 +493,12 @@ def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Bo
     # Normalize typesetting displacement where a space between digit and ordinal resulted in double space
     cleaned = re.sub(r'\b(\d+)(st|nd|rd|th)\s{2,}([Ee]dition|[Ee]d\b\.?)', r'\1 \2 \3', cleaned)
     cleaned = re.sub(r'\b6th\s+edition(?=,\s*[A-Za-z])', '6 th edition', cleaned)
-    ed_pattern = r'(?:\(Reprint\)|(?:\b(?:\d+\s*(?:st|nd|rd|th)?(?:\s+Revised)?|First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth|Revised)\s*(?:[Ee]dition\b|[Ee]d\b\.?)(?:\s*\((?:Indian|International|Global|Revised|Low\s+Price|Special|Student)(?:\s+(?:Edition|Ed\.?))?\))?))'
+    ed_pattern = (
+        r'(?:\(Reprint\)'
+        r'|\b(?:II|III|IV|V|VI|VII|VIII|IX|X)\s+(?i:edition\b|ed\b\.?)'
+        r'|(?i:\b(?:Indian|International|Global|Special|Student)\s+(?:edition\b|ed\b\.?))'
+        r'|(?i:\b(?:\d+\s*(?:st|nd|rd|th)?(?:\s+revised)?|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|revised)\s*(?:edition\b|ed\b\.?)(?:\s*\((?:indian|international|global|revised|low\s+price|special|student)(?:\s+(?:edition|ed\.?))?\))?))'
+    )
     ed_match = re.search(ed_pattern, cleaned)
     if ed_match:
         edition = ed_match.group(0).strip()
@@ -504,6 +548,33 @@ def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Bo
                 raw_entry,
             )
 
+    # 4C. General "<Title> by <Authors>, <Publisher>" (without requiring "published"/"publisher" keywords)
+    plain_by_match = re.search(r'^(.+?)\s+by\s+([A-Z].+)$', cleaned)
+    if plain_by_match:
+        cand_title = clean_delimiters(plain_by_match.group(1))
+        after_parts = [clean_delimiters(p) for p in plain_by_match.group(2).split(",") if clean_delimiters(p)]
+        if cand_title and not is_person_name_list(cand_title) and after_parts:
+            a_parts_4c = []
+            idx_4c = 0
+            while (
+                idx_4c < len(after_parts)
+                and not _is_publisher_segment(after_parts[idx_4c])
+                and not split_title_by_known_publisher(after_parts[idx_4c])[1]
+                and _is_author_segment(after_parts[idx_4c])
+            ):
+                a_parts_4c.append(after_parts[idx_4c])
+                idx_4c += 1
+            if a_parts_4c:
+                return _finalize_book_and_reasons(
+                    cand_title,
+                    ", ".join(a_parts_4c),
+                    ", ".join(after_parts[idx_4c:]),
+                    edition,
+                    year,
+                    book_type,
+                    raw_entry,
+                )
+
     # 5. Check for Quoted Title (match double quotes properly so internal apostrophes don't break)
     quote_match = (
         re.search(r'“([^”]{4,}?)”', cleaned)
@@ -529,9 +600,19 @@ def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Bo
             elif len(parts) == 1:
                 authors = parts[0]
         elif before_quote and after_quote:
-            title = matched_title
-            authors = before_quote
-            publisher = after_quote
+            if (
+                not is_person_name_list(before_quote)
+                and is_person_name_list(matched_title)
+                and len(matched_title.split()) >= 2
+            ):
+                title = before_quote
+                authors = matched_title
+                publisher = after_quote
+                extra_reasons.append(("QUOTED_AUTHOR_SWAP", "swapped quoted author and title"))
+            else:
+                title = matched_title
+                authors = before_quote
+                publisher = after_quote
         elif before_quote and not after_quote:
             title = matched_title
             authors = before_quote
@@ -539,7 +620,7 @@ def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Bo
             title = matched_title
 
         return _finalize_book_and_reasons(
-            title, authors, publisher, edition, year, book_type, raw_entry
+            title, authors, publisher, edition, year, book_type, raw_entry, extra_reasons=extra_reasons
         )
 
     # Strip unclosed opening quote if present
@@ -556,8 +637,13 @@ def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Bo
             title, authors, publisher, edition, year, book_type, raw_entry
         )
 
-    # 7. Check for Author: Title pattern (colon)
-    if ":" in cleaned:
+    # 7. Check for Author: Title pattern (colon) — let Branch 8 handle "<Authors> – <Title: Subtitle>"
+    has_dash_authors_before_colon = ":" in cleaned and any(
+        sep in cleaned[:cleaned.find(":")]
+        and is_person_name_list(clean_delimiters(cleaned[:cleaned.find(":")].split(sep, 1)[0]))
+        for sep in (" – ", " — ", " - ")
+    )
+    if ":" in cleaned and not has_dash_authors_before_colon:
         colon_pos = cleaned.find(":")
         left_of_colon = cleaned[:colon_pos].strip()
         right_of_colon = cleaned[colon_pos + 1:].strip()
@@ -634,6 +720,16 @@ def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Bo
 
     # 8. Check for "Authors – Title, Publisher" or "Title - Author, Publisher"
     dash_sep = next((sep for sep in (" – ", " — ", " - ") if sep in cleaned), None)
+    if not dash_sep and "- " in cleaned:
+        cand_left, cand_right = cleaned.split("- ", 1)
+        cr_parts = [clean_delimiters(p) for p in clean_delimiters(cand_right).split(",") if clean_delimiters(p)]
+        if (
+            not is_person_name_list(clean_delimiters(cand_left))
+            and cr_parts
+            and len(cr_parts[0].split()) >= 2
+            and _is_author_segment(cr_parts[0])
+        ):
+            dash_sep = "- "
     if dash_sep:
         dash_parts = cleaned.split(dash_sep, 1)
         left_side = clean_delimiters(dash_parts[0])
@@ -691,7 +787,7 @@ def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Bo
         i = 0
         while i < len(parts):
             p = parts[i]
-            if not split_title_by_known_publisher(p)[1] and not is_known_publisher_name(p) and is_person_name_list(p):
+            if not split_title_by_known_publisher(p)[1] and not _is_publisher_segment(p) and _is_author_segment(p):
                 author_parts.append(p)
                 i += 1
             else:
@@ -700,18 +796,17 @@ def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Bo
         remaining = parts[i:]
         if author_parts and remaining:
             authors = ", ".join(author_parts)
-            if len(remaining) >= 2:
-                title = ", ".join(remaining[:-1])
-                publisher = remaining[-1]
-            else:
-                title = remaining[0]
+            title, publisher = _split_title_and_publishers(remaining)
+        elif author_parts and not remaining:
+            authors = ", ".join(author_parts)
+            extra_reasons.append(("AUTHORS_TITLE_UNCERTAIN", "could not tell where the authors end and the title starts"))
         elif not author_parts and len(parts) >= 2:
             # Title-first (title may contain commas): Title..., Author1, Author2, Publisher
             k = 1
             while k < len(parts) and (
-                is_known_publisher_name(parts[k])
+                _is_publisher_segment(parts[k])
                 or bool(split_title_by_known_publisher(parts[k])[1])
-                or not is_person_name_list(parts[k])
+                or not _is_author_segment(parts[k])
             ):
                 k += 1
             if k < len(parts):
@@ -721,14 +816,14 @@ def parse_book_with_reasons(raw_entry: str, book_type: str = "text") -> Tuple[Bo
                 while (
                     a_idx < len(parts)
                     and not split_title_by_known_publisher(parts[a_idx])[1]
-                    and not is_known_publisher_name(parts[a_idx])
-                    and is_person_name_list(parts[a_idx])
+                    and not _is_publisher_segment(parts[a_idx])
+                    and _is_author_segment(parts[a_idx])
                 ):
                     t_authors.append(parts[a_idx])
                     a_idx += 1
                 authors = ", ".join(t_authors)
                 publisher = ", ".join(parts[a_idx:])
-            elif len(parts) == 2 and is_known_publisher_name(parts[1]):
+            elif len(parts) == 2 and _is_publisher_segment(parts[1]):
                 # Title + Known Publisher with no author
                 authors = ""
                 title = parts[0]
