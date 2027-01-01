@@ -55,7 +55,7 @@ librereq/
     ├── PHASE2_NOTES.md             # Phase 2 learning guide
     ├── PHASE3_NOTES.md             # Phase 3 learning guide
     ├── DEPLOYMENT.md               # Step-by-step deployment guide
-    └── USER_GUIDE.md               # One-page guide for professors
+    └── USER_GUIDE.md               # One-page guide for professors.......................
 ```
 
 ---
